@@ -25,6 +25,26 @@
 
 ## ✨ Features
 
+### 🤖 Cybernetic Transformer System (Tank ⇄ Mech Warrior)
+- **Instant Dual-Form Transformation (`[T]`)**: Seamlessly morph between **High-Velocity Battle Tank** and **Bipedal Mech Warrior** with dynamic hydraulic sound effects, steam vents, and articulated skeletal animation.
+- **Tank Form**: High top-speed cruising, nitro drift boost (`[Shift]`), lower profile, and heavy 120mm AP armor-piercing cannon.
+- **Mech Warrior Form**:
+  - Elevated bipedal walker chassis with articulated hip, knee, and ankle pistons.
+  - Heavy seismic footstep stomps with ground shockwave dust rings (`emitMechStomp`).
+  - **Rapid-Fire Dual Plasma Buster Blasters**: High-rate-of-fire cybernetic energy pulses (`[Space]` / `Left Click`).
+  - **Homing Micro-Missile Pod**: Launch locked-on seeking micro-missile salvos that steer autonomously toward the nearest hostile targets (`[Right Click]` or `[Shift]`).
+  - **Kinetic Energy Shield**: Active arm shield granting **-35% damage reduction** from all incoming enemy projectiles.
+
+### 💥 Bigger Elite Enemies & Dynamic Boss Evolution
+- **Goliath Behemoths**: 2.5x scale super-heavy siege tanks entering combat from Wave 2 onwards. Featuring 280 HP, twin alternating 155mm cannons, sloped reactive armor skirts, dual targeting laser sights, and custom high-contrast radar pings.
+- **Titan War Mech (Boss Phase 2)**: At 55% HP, the Titan MK-IV Boss undergoes an emergency transformation sequence—elevating its command torso to a towering 12-meter combat walker, unleashing 5-way spread cannon volleys, homing shoulder missile pods, and seismic ground stomps.
+
+### 🔬 Enhanced Combat Realism & Physics
+- **3D Brass Shell Casing Physics**: Realistic brass artillery casings eject dynamically with physical velocity, gravity, ground restitution bounces, random spin, and metallic clink audio.
+- **Persistent Scorch Impact Craters**: Heavy cannon and missile impacts leave scorched blast craters and charred rings across the dirt roads, grass, and riverbanks.
+- **Chassis Recoil & Suspension Physics**: Firing heavy ordnance produces visible chassis kickback and suspension pitch/roll.
+- **Synthetic Tactical Audio**: Custom procedural Web Audio synthesizers for hydraulic transformation servos, sub-bass seismic footstep punches, rocket thruster ignition hiss, and metallic brass pings.
+
 ### 🎮 High-Precision Tank Combat
 - **Articulated 3D Armor**: Fully modeled tank hulls with dual caterpillar track assemblies, cylindrical road wheels, independent rotating turrets, dynamic cannon recoil, and forward combat spotlights.
 - **Spawn Energy Shield**: 8-second holographic cyan invulnerability shield on deployment (`🛡️ SHIELD: 8s`) with energetic particle shells.
@@ -65,10 +85,12 @@
 
 | Control | Action |
 |:---|:---|
-| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / Arrow Keys | Drive & Steer Tank Chassis |
-| <kbd>Mouse Move</kbd> | Aim Turret & Cannon (3D Ground Raycast) |
-| <kbd>Left Click</kbd> / <kbd>Space</kbd> | Fire Main Cannon |
-| <kbd>Shift</kbd> | Nitro Drift Boost (High-Speed Turbo Drift) |
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / Arrow Keys | Drive & Steer Tank Chassis / Mech Walker |
+| <kbd>Mouse Move</kbd> | Aim Turret & Cannon / Mech Aim (3D Ground Raycast) |
+| <kbd>Left Click</kbd> / <kbd>Space</kbd> | Fire Main Cannon (Tank) / Dual Rapid Plasma Busters (Mech) |
+| <kbd>Right Click</kbd> | Fire Homing Micro-Missile Salvo (Mech Mode) |
+| <kbd>T</kbd> / Click HUD Button | **Transform Mode (Tank ⇄ Bipedal Mech Warrior)** |
+| <kbd>Shift</kbd> | Nitro Drift Boost (Tank) / Micro-Missile Salvo (Mech) |
 | <kbd>R</kbd> | Quick Repair / Redeploy Tank |
 | <kbd>N</kbd> | Next Aggressive Phonk Track |
 | <kbd>P</kbd> | Play / Pause Music |

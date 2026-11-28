@@ -111,6 +111,12 @@ export class HUD {
         <!-- 4. Bottom Center - Ordnance & Boost Controls -->
         <div class="hud-bottom-center">
           <div class="hud-ordnance-group">
+            <button class="hud-transform-btn" id="btn-transform" title="Toggle Transformer Mode (Tank ⇄ Mech) [T]">
+              <span class="transform-icon">🤖</span>
+              <span class="transform-text">TRANSFORM [T]</span>
+              <span class="transform-badge mode-tank" id="hud-mode-badge">TANK</span>
+            </button>
+
             <div class="hud-gauge-block">
               <div class="hud-gauge-label">
                 <span>DHOOM BOOST</span>
@@ -176,9 +182,11 @@ export class HUD {
             </p>
             <div class="modal-controls-grid">
               <div class="control-key-item"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Drive & Steer</span></div>
+              <div class="control-key-item"><kbd>T</kbd><span>Transform (Tank ⇄ Mech)</span></div>
               <div class="control-key-item"><kbd>MOUSE</kbd><span>Aim Turret</span></div>
-              <div class="control-key-item"><kbd>CLICK</kbd> / <kbd>SPACE</kbd><span>Fire Cannon</span></div>
-              <div class="control-key-item"><kbd>SHIFT</kbd><span>Nitro Drift Boost</span></div>
+              <div class="control-key-item"><kbd>CLICK</kbd> / <kbd>SPACE</kbd><span>Fire Cannon / Plasma</span></div>
+              <div class="control-key-item"><kbd>SHIFT</kbd><span>Nitro Drift / Jump Stomp</span></div>
+              <div class="control-key-item"><kbd>R-CLICK</kbd><span>Mech Missile Salvo</span></div>
               <div class="control-key-item"><kbd>N</kbd><span>Next Phonk Track</span></div>
               <div class="control-key-item"><kbd>P</kbd><span>Toggle Music</span></div>
               <div class="control-key-item"><kbd>C</kbd><span>Toggle Camera</span></div>
@@ -359,6 +367,26 @@ export class HUD {
         document.exitFullscreen().catch(() => {});
       }
     });
+
+    const btnTransform = document.getElementById('btn-transform');
+    if (btnTransform) {
+      btnTransform.addEventListener('click', () => {
+        if (this.onToggleTransform) this.onToggleTransform();
+      });
+    }
+  }
+
+  updateTransformerMode(mode) {
+    const badge = document.getElementById('hud-mode-badge');
+    const btn = document.getElementById('btn-transform');
+    if (badge) {
+      badge.textContent = mode === 'mech' ? 'MECH' : 'TANK';
+      badge.className = `transform-badge ${mode === 'mech' ? 'mode-mech' : 'mode-tank'}`;
+    }
+    if (btn) {
+      if (mode === 'mech') btn.classList.add('active-mech');
+      else btn.classList.remove('active-mech');
+    }
   }
 
   showBollywoodCallout(text) {
@@ -380,7 +408,7 @@ export class HUD {
     this.minimapCtx = this.minimapCanvas.getContext('2d');
   }
 
-  updateMinimap(player, enemies, boss, collectibles, arena) {
+  updateMinimap(player, enemies, boss, collectibles, arena, goliaths = []) {
     const ctx = this.minimapCtx;
     const w = this.minimapCanvas.width;
     const h = this.minimapCanvas.height;
@@ -451,20 +479,36 @@ export class HUD {
       }
     }
 
-    // 3. Boss Tank
+    // 2b. Goliath Behemoths (Elite orange threat pings)
+    if (goliaths) {
+      for (let g of goliaths) {
+        if (!g.alive) continue;
+        const gx = cx + g.position.x * scale;
+        const gy = cy + g.position.z * scale;
+        ctx.fillStyle = '#ff6600';
+        ctx.beginPath();
+        ctx.arc(gx, gy, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+    }
+
+    // 3. Boss Tank / Transformer Mech
     if (boss && boss.alive) {
       const bx = cx + boss.position.x * scale;
       const by = cy + boss.position.z * scale;
-      ctx.fillStyle = '#ff0033';
+      ctx.fillStyle = boss.isTransformed ? '#ff0055' : '#ff0033';
       ctx.beginPath();
-      ctx.arc(bx, by, 7.0, 0, Math.PI * 2);
+      ctx.arc(bx, by, boss.isTransformed ? 8.5 : 7.0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#ffff00';
+      ctx.lineWidth = 1.8;
       ctx.stroke();
     }
 
-    // 4. Player Tank
+    // 4. Player Tank / Transformer Mech
     if (player && player.alive) {
       const px = cx + player.position.x * scale;
       const py = cy + player.position.z * scale;
@@ -473,14 +517,30 @@ export class HUD {
       ctx.translate(px, py);
       ctx.rotate(-player.yaw - Math.PI / 2);
 
-      ctx.fillStyle = '#38dbff';
-      ctx.beginPath();
-      ctx.moveTo(0, -6);
-      ctx.lineTo(4.5, 4.5);
-      ctx.lineTo(0, 2);
-      ctx.lineTo(-4.5, 4.5);
-      ctx.closePath();
-      ctx.fill();
+      if (player.mode === 'mech') {
+        // Glowing cyan mech diamond icon
+        ctx.fillStyle = '#00f0ff';
+        ctx.beginPath();
+        ctx.moveTo(0, -7);
+        ctx.lineTo(6, 0);
+        ctx.lineTo(0, 7);
+        ctx.lineTo(-6, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else {
+        // Tank arrow icon
+        ctx.fillStyle = '#38dbff';
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.lineTo(4.5, 4.5);
+        ctx.lineTo(0, 2);
+        ctx.lineTo(-4.5, 4.5);
+        ctx.closePath();
+        ctx.fill();
+      }
 
       ctx.restore();
     }

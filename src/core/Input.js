@@ -51,8 +51,8 @@ export class Input {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) || e.key === ' ') {
         e.preventDefault();
       }
-      if (e.code === 'KeyR' || e.code === 'KeyM' || e.code === 'KeyC' || e.code === 'KeyF' || e.code === 'Escape' ||
-          e.key === 'r' || e.key === 'R' || e.key === 'm' || e.key === 'M' || e.key === 'c' || e.key === 'C' || e.key === 'f' || e.key === 'F') {
+      if (e.code === 'KeyR' || e.code === 'KeyM' || e.code === 'KeyC' || e.code === 'KeyF' || e.code === 'KeyT' || e.code === 'Escape' ||
+          e.key === 'r' || e.key === 'R' || e.key === 'm' || e.key === 'M' || e.key === 'c' || e.key === 'C' || e.key === 'f' || e.key === 'F' || e.key === 't' || e.key === 'T') {
         if (this.onKeyAction) this.onKeyAction(e.code || e.key);
       }
     });

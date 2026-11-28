@@ -1,7 +1,9 @@
 /**
- * PlayerTank.js - High-Precision Arcade Player Tank Controller
- * Features Dual Treads, Road Wheels, Independent Rotating Turret, Recoil,
- * Invulnerability Shield, and Permanent Visible Charred Wreck State.
+ * PlayerTank.js - Cyber-Military Transformable Armor (Tank ⇄ Mech Warrior)
+ * Features:
+ * - Tank Mode: High-speed road cruiser, nitro drift, heavy AP cannon with recoil & brass ejection
+ * - Mech Mode: Towering bipedal combat transformer, hydraulic walk cycle, rapid dual plasma buster,
+ *   homing micro-missile salvo, kinetic defense shield (-35% damage), and seismic shockwave stomp!
  */
 import * as THREE from 'three';
 
@@ -15,7 +17,7 @@ export class PlayerTank {
 
     this.isPlayer = true;
     this.alive = true;
-    this.hitRadius = 1.8;
+    this.hitRadius = 2.0;
     this.hitSound = 'player-hit';
 
     // Stats
@@ -27,13 +29,26 @@ export class PlayerTank {
     this.boostRechargeRate = 24;
     this.isBoosting = false;
 
-    // Invulnerability Shield
-    this.shieldTimer = 8.0; // 8 seconds of spawn protection
+    // Transformer Mode ('tank' | 'mech')
+    this.mode = 'tank';
+    this.transformProgress = 0.0;
+    this.targetTransform = 0.0;
+    this.walkCycle = 0.0;
+    this.stepTimer = 0.0;
 
-    // Firing cooldown
+    // Jump / Stomp
+    this.jumpHeight = 0.0;
+    this.jumpVelocity = 0.0;
+
+    // Invulnerability Shield
+    this.shieldTimer = 8.0;
+
+    // Weapons Cooldown
     this.fireCooldown = 0.32;
     this.fireTimer = 0;
     this.damage = 38;
+    this.missileCooldown = 2.5;
+    this.missileTimer = 0;
 
     // Movement Dynamics
     this.position = new THREE.Vector3(0, 0, 0);
@@ -46,85 +61,29 @@ export class PlayerTank {
     this.friction = 0.94;
     this.turnSpeed = 3.8;
 
-    // Suspension tilt
+    // Suspension tilt & gun recoil
     this.pitch = 0;
     this.roll = 0;
+    this.chassisRecoil = 0;
+    this.barrelRecoil = 0;
 
     // Turret & Barrel Aiming
     this.turretYaw = 0;
-    this.barrelRecoil = 0;
     this.muzzlePos = new THREE.Vector3();
     this.barrelOrigPos = new THREE.Vector3(1.23, 0.21, 0);
 
-    // Track Marks timer
+    // Timers
     this.trackMarkTimer = 0;
     this.engineSoundTimer = 0;
 
-    // Build Mesh
+    // Build Mesh & Hierarchy
     this.setupMesh();
     this.setupShield();
   }
 
   setupMesh() {
     this.group = new THREE.Group();
-    const model = this.assets ? this.assets.getModel('player') : null;
-
-    if (model) {
-      this.model = model;
-      this.model.scale.setScalar(2.2);
-      this.model.position.y = 0; // Sits treads directly on the ground!
-      this.group.add(this.model);
-
-      this.body = this.model.getObjectByName('Player_Body');
-      this.turret = this.model.getObjectByName('Player_Turret');
-      this.barrel = this.model.getObjectByName('Player_Barrel');
-      this.track = this.model.getObjectByName('Player_Track');
-
-      if (this.barrel) {
-        this.barrelOrigPos.copy(this.barrel.position);
-      }
-
-      // Mirror left track to create right track if missing
-      const leftTrack = this.model.getObjectByName('Player_Track');
-      if (leftTrack && !this.model.getObjectByName('Player_Track_Right')) {
-        const rightTrack = leftTrack.clone();
-        rightTrack.name = 'Player_Track_Right';
-        rightTrack.position.z = -leftTrack.position.z;
-        rightTrack.scale.z = -1;
-        this.model.add(rightTrack);
-      }
-
-      // Mirror road wheels to right side
-      for (let i = 1; i <= 4; i++) {
-        const wheel = this.model.getObjectByName(`Left_Wheel_0${i}`);
-        if (wheel && !this.model.getObjectByName(`Right_Wheel_0${i}`)) {
-          const rw = wheel.clone();
-          rw.name = `Right_Wheel_0${i}`;
-          rw.position.z = -wheel.position.z;
-          this.model.add(rw);
-        }
-      }
-
-      // Mirror track covers to right side
-      for (let i = 1; i <= 3; i++) {
-        const tc = this.model.getObjectByName(`TrackCover_Left_0${i}`);
-        if (tc && tc.parent && !this.model.getObjectByName(`TrackCover_Right_0${i}`)) {
-          const rtc = tc.clone();
-          rtc.name = `TrackCover_Right_0${i}`;
-          rtc.position.z = -tc.position.z;
-          rtc.scale.z = -1;
-          tc.parent.add(rtc);
-        }
-      }
-
-      // Accentuate lights with glowing cyan
-      const cyanGlow = new THREE.MeshBasicMaterial({ color: 0x38dbff });
-      const frontLight = this.model.getObjectByName('Front_Light');
-      if (frontLight && frontLight.isMesh) frontLight.material = cyanGlow;
-    } else {
-      // High-Detail Procedural Character Combat Tank
-      this.buildProceduralTank();
-    }
+    this.buildProceduralTransformer();
 
     // Dual Forward Combat Headlights
     const headlightL = new THREE.SpotLight(0x55d6ff, 5.0, 45, Math.PI / 6, 0.4, 1.2);
@@ -144,7 +103,7 @@ export class PlayerTank {
   }
 
   setupShield() {
-    const shieldGeo = new THREE.SphereGeometry(3.0, 24, 18);
+    const shieldGeo = new THREE.SphereGeometry(3.2, 24, 18);
     const shieldMat = new THREE.MeshBasicMaterial({
       color: 0x00e5ff,
       wireframe: true,
@@ -152,10 +111,9 @@ export class PlayerTank {
       opacity: 0.4
     });
     this.shieldMesh = new THREE.Mesh(shieldGeo, shieldMat);
-    this.shieldMesh.position.y = 1.2;
+    this.shieldMesh.position.y = 1.4;
 
-    // Inner glowing aura
-    const innerGeo = new THREE.SphereGeometry(2.8, 20, 16);
+    const innerGeo = new THREE.SphereGeometry(3.0, 20, 16);
     const innerMat = new THREE.MeshBasicMaterial({
       color: 0x0088ff,
       transparent: true,
@@ -168,105 +126,252 @@ export class PlayerTank {
     this.group.add(this.shieldMesh);
   }
 
-  buildProceduralTank() {
+  buildProceduralTransformer() {
     const mainMat = new THREE.MeshStandardMaterial({
-      color: 0x22362b, // Military Forest Olive
-      roughness: 0.5,
-      metalness: 0.4
+      color: 0x1f3428, // Military Hunter Olive
+      roughness: 0.45,
+      metalness: 0.55
     });
     const armorMat = new THREE.MeshStandardMaterial({
-      color: 0x2e4235,
-      roughness: 0.4,
-      metalness: 0.5
+      color: 0x2b4233,
+      roughness: 0.38,
+      metalness: 0.65
+    });
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: 0x181a1f, // Dark gunmetal titanium
+      roughness: 0.7,
+      metalness: 0.8
     });
     const treadMat = new THREE.MeshStandardMaterial({
-      color: 0x111418,
-      roughness: 0.8,
+      color: 0x111317,
+      roughness: 0.85,
       metalness: 0.2
     });
-    const cyanGlowMat = new THREE.MeshBasicMaterial({ color: 0x38dbff });
+    const cyanGlowMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+    const orangeRocketMat = new THREE.MeshBasicMaterial({ color: 0xff6600 });
 
-    // 1. Chassis Body
+    // 1. Master Mech Body Root
     this.body = new THREE.Group();
     this.body.position.y = 0.55;
 
-    const hullGeo = new THREE.BoxGeometry(3.2, 0.85, 2.1);
-    const hull = new THREE.Mesh(hullGeo, mainMat);
-    hull.castShadow = true;
-    hull.receiveShadow = true;
-    this.body.add(hull);
+    // --- Torso & Chest ---
+    this.torsoGroup = new THREE.Group();
+    this.torsoGroup.position.set(0, 0, 0);
 
-    // Glacis sloped front
-    const slopeGeo = new THREE.BoxGeometry(1.0, 0.65, 2.06);
+    const chestGeo = new THREE.BoxGeometry(3.0, 1.1, 2.3);
+    const chest = new THREE.Mesh(chestGeo, mainMat);
+    chest.castShadow = true;
+    chest.receiveShadow = true;
+    this.torsoGroup.add(chest);
+
+    // Glacis sloped armor front
+    const slopeGeo = new THREE.BoxGeometry(1.2, 0.7, 2.26);
     const slope = new THREE.Mesh(slopeGeo, armorMat);
     slope.rotation.z = -Math.PI / 6;
-    slope.position.set(1.4, 0.12, 0);
+    slope.position.set(1.3, 0.15, 0);
     slope.castShadow = true;
-    this.body.add(slope);
+    this.torsoGroup.add(slope);
 
-    // Left and Right Track Assemblies
-    for (let side of [-1.2, 1.2]) {
+    // Cybertronian Glowing Power Core (Chest Reactor)
+    const reactorGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.2, 8);
+    reactorGeo.rotateZ(Math.PI / 2);
+    this.reactorMesh = new THREE.Mesh(reactorGeo, cyanGlowMat);
+    this.reactorMesh.position.set(1.52, 0.2, 0);
+    this.torsoGroup.add(this.reactorMesh);
+
+    this.reactorLight = new THREE.PointLight(0x00f0ff, 1.8, 10);
+    this.reactorLight.position.set(1.6, 0.2, 0);
+    this.torsoGroup.add(this.reactorLight);
+
+    // Transformer Head (retracts in tank, elevates in mech)
+    this.headGroup = new THREE.Group();
+    this.headGroup.position.set(0.1, 0.2, 0);
+    this.headGroup.scale.setScalar(0.01); // hidden in tank mode initially
+
+    const headGeo = new THREE.BoxGeometry(0.7, 0.65, 0.65);
+    const headMesh = new THREE.Mesh(headGeo, armorMat);
+    headMesh.castShadow = true;
+    this.headGroup.add(headMesh);
+
+    // Glowing Optic Visor
+    const visorGeo = new THREE.BoxGeometry(0.15, 0.16, 0.52);
+    const visorMesh = new THREE.Mesh(visorGeo, cyanGlowMat);
+    visorMesh.position.set(0.32, 0.05, 0);
+    this.headGroup.add(visorMesh);
+
+    // Helmet Crest & Antennas
+    const crestGeo = new THREE.ConeGeometry(0.15, 0.45, 4);
+    crestGeo.rotateZ(-Math.PI / 10);
+    const crest = new THREE.Mesh(crestGeo, frameMat);
+    crest.position.set(0, 0.45, 0);
+    this.headGroup.add(crest);
+
+    this.torsoGroup.add(this.headGroup);
+
+    // Dual Dorsal Jump-Jet Thrusters (on back of torso)
+    this.backpack = new THREE.Group();
+    this.backpack.position.set(-1.45, 0.25, 0);
+    for (let tz of [-0.6, 0.6]) {
+      const nozzleGeo = new THREE.CylinderGeometry(0.22, 0.3, 0.55, 10);
+      nozzleGeo.rotateZ(Math.PI / 2);
+      const nozzle = new THREE.Mesh(nozzleGeo, frameMat);
+      nozzle.position.set(0, 0, tz);
+      this.backpack.add(nozzle);
+
+      const flameGeo = new THREE.CylinderGeometry(0.05, 0.2, 0.4, 8);
+      flameGeo.rotateZ(Math.PI / 2);
+      const flame = new THREE.Mesh(flameGeo, cyanGlowMat);
+      flame.position.set(-0.35, 0, tz);
+      this.backpack.add(flame);
+    }
+    this.torsoGroup.add(this.backpack);
+
+    this.body.add(this.torsoGroup);
+
+    // 2. Articulated Legs / Treads Assemblies
+    this.legs = [];
+    for (let side of [-1.35, 1.35]) {
+      const legRoot = new THREE.Group();
+      legRoot.position.set(0, 0, side);
+
+      // Hip Joint
+      const hipGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.45, 12);
+      hipGeo.rotateX(Math.PI / 2);
+      const hip = new THREE.Mesh(hipGeo, frameMat);
+      legRoot.add(hip);
+
+      // Thigh Piston
+      const thighGeo = new THREE.BoxGeometry(0.7, 1.2, 0.5);
+      const thigh = new THREE.Mesh(thighGeo, frameMat);
+      thigh.position.set(0, -0.6, 0);
+      thigh.castShadow = true;
+      legRoot.add(thigh);
+
+      // Lower Leg Greave & Tank Treads
+      const greaveGroup = new THREE.Group();
+      greaveGroup.position.set(0, -1.2, 0);
+
       const trackGeo = new THREE.BoxGeometry(3.6, 0.75, 0.45);
       const trackMesh = new THREE.Mesh(trackGeo, treadMat);
-      trackMesh.position.set(0, -0.15, side);
+      trackMesh.position.set(0, 0, 0);
       trackMesh.castShadow = true;
       trackMesh.receiveShadow = true;
-      this.body.add(trackMesh);
+      greaveGroup.add(trackMesh);
 
       // Road Wheels
       for (let wx = -1.3; wx <= 1.3; wx += 0.65) {
         const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.48, 12);
         wheelGeo.rotateX(Math.PI / 2);
         const wheel = new THREE.Mesh(wheelGeo, armorMat);
-        wheel.position.set(wx, -0.15, side);
-        this.body.add(wheel);
+        wheel.position.set(wx, 0, 0);
+        greaveGroup.add(wheel);
       }
-    }
 
-    // Engine vents
-    const ventGeo = new THREE.BoxGeometry(0.7, 0.12, 1.3);
-    const vent = new THREE.Mesh(ventGeo, cyanGlowMat);
-    vent.position.set(-1.15, 0.45, 0);
-    this.body.add(vent);
+      // Foot Claw Stabilizers
+      const footGeo = new THREE.BoxGeometry(0.8, 0.25, 0.65);
+      const foot = new THREE.Mesh(footGeo, armorMat);
+      foot.position.set(0.9, -0.35, 0);
+      greaveGroup.add(foot);
+
+      legRoot.add(greaveGroup);
+
+      this.body.add(legRoot);
+      this.legs.push({ root: legRoot, thigh, greave: greaveGroup, side });
+    }
 
     this.group.add(this.body);
 
-    // 2. Rotating Turret
+    // 3. Rotating Turret & Arms System
     this.turret = new THREE.Group();
     this.turret.position.set(0.1, 1.15, 0);
 
-    const turretBaseGeo = new THREE.CylinderGeometry(0.9, 1.0, 0.65, 10);
+    const turretBaseGeo = new THREE.CylinderGeometry(0.9, 1.0, 0.65, 12);
     const turretBase = new THREE.Mesh(turretBaseGeo, armorMat);
     turretBase.castShadow = true;
     this.turret.add(turretBase);
 
-    // Commander Cupola
-    const cupolaGeo = new THREE.CylinderGeometry(0.32, 0.36, 0.28, 8);
-    const cupola = new THREE.Mesh(cupolaGeo, mainMat);
-    cupola.position.set(-0.25, 0.42, 0.35);
-    this.turret.add(cupola);
+    // Right Arm: Heavy Plasma Buster Cannon
+    this.rightArm = new THREE.Group();
+    this.rightArm.position.set(0.5, 0.1, -0.6);
 
-    // 3. Cannon Barrel
+    const rShoulderGeo = new THREE.BoxGeometry(0.65, 0.7, 0.7);
+    const rShoulder = new THREE.Mesh(rShoulderGeo, armorMat);
+    rShoulder.castShadow = true;
+    this.rightArm.add(rShoulder);
+
+    // Cannon Barrel
     this.barrel = new THREE.Group();
-    this.barrel.position.set(0.8, 0.1, 0);
+    this.barrel.position.set(0.5, 0, 0);
     this.barrelOrigPos.copy(this.barrel.position);
 
-    const barrelGeo = new THREE.CylinderGeometry(0.13, 0.15, 2.5, 12);
+    const barrelGeo = new THREE.CylinderGeometry(0.14, 0.16, 2.7, 12);
     barrelGeo.rotateZ(-Math.PI / 2);
     const barrelMesh = new THREE.Mesh(barrelGeo, mainMat);
-    barrelMesh.position.set(1.2, 0, 0);
+    barrelMesh.position.set(1.3, 0, 0);
     barrelMesh.castShadow = true;
     this.barrel.add(barrelMesh);
 
-    // Muzzle Brake
-    const muzzleBrakeGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.45, 12);
+    // Twin Plasma Rail Fins
+    for (let rz of [-0.18, 0.18]) {
+      const railGeo = new THREE.BoxGeometry(1.8, 0.08, 0.08);
+      const rail = new THREE.Mesh(railGeo, cyanGlowMat);
+      rail.position.set(1.2, 0.15, rz);
+      this.barrel.add(rail);
+    }
+
+    const muzzleBrakeGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.5, 12);
     muzzleBrakeGeo.rotateZ(-Math.PI / 2);
-    const muzzleBrake = new THREE.Mesh(muzzleBrakeGeo, armorMat);
-    muzzleBrake.position.set(2.45, 0, 0);
+    const muzzleBrake = new THREE.Mesh(muzzleBrakeGeo, frameMat);
+    muzzleBrake.position.set(2.65, 0, 0);
     this.barrel.add(muzzleBrake);
 
-    this.turret.add(this.barrel);
+    this.rightArm.add(this.barrel);
+    this.turret.add(this.rightArm);
+
+    // Left Arm: Kinetic Shield & Quad Micro-Missile Pod
+    this.leftArm = new THREE.Group();
+    this.leftArm.position.set(0.5, 0.1, 0.6);
+
+    const lShoulderGeo = new THREE.BoxGeometry(0.65, 0.7, 0.7);
+    const lShoulder = new THREE.Mesh(lShoulderGeo, armorMat);
+    lShoulder.castShadow = true;
+    this.leftArm.add(lShoulder);
+
+    // Quad Rocket Pod Block
+    const podGeo = new THREE.BoxGeometry(1.1, 0.8, 0.85);
+    const podMesh = new THREE.Mesh(podGeo, frameMat);
+    podMesh.position.set(0.6, 0.15, 0.1);
+    this.leftArm.add(podMesh);
+
+    // 4 Rocket Silos with glowing orange tips
+    for (let rx of [-0.2, 0.2]) {
+      for (let ry of [-0.18, 0.18]) {
+        const siloGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.3, 8);
+        siloGeo.rotateZ(Math.PI / 2);
+        const silo = new THREE.Mesh(siloGeo, orangeRocketMat);
+        silo.position.set(1.18, 0.15 + ry, 0.1 + rx);
+        this.leftArm.add(silo);
+      }
+    }
+
+    this.turret.add(this.leftArm);
     this.group.add(this.turret);
+  }
+
+  toggleTransform() {
+    this.mode = this.mode === 'tank' ? 'mech' : 'tank';
+    this.targetTransform = this.mode === 'mech' ? 1.0 : 0.0;
+
+    // Steam & sparks blast from transformation joints
+    this.particles.emitSmoke(this.position, 6, 1.4, 0x446688);
+    this.particles.emitSparks(
+      new THREE.Vector3(this.position.x, 1.5, this.position.z),
+      25,
+      { r: 0.2, g: 0.85, b: 1.0 },
+      1.2
+    );
+    this.sound.play('player-transform', { volume: 0.9 });
+    return this.mode;
   }
 
   spawn(x, z, yaw = 0) {
@@ -277,13 +382,16 @@ export class PlayerTank {
     this.health = this.maxHealth;
     this.boost = this.maxBoost;
     this.alive = true;
-    this.shieldTimer = 8.0; // 8 seconds of invulnerability
+    this.mode = 'tank';
+    this.transformProgress = 0.0;
+    this.targetTransform = 0.0;
+    this.shieldTimer = 8.0;
 
     this.group.position.copy(this.position);
     this.group.rotation.y = this.yaw;
     this.group.visible = true;
 
-    // Reset charred material if respawned
+    // Restore original materials if charred
     this.group.traverse((c) => {
       if (c.isMesh && c !== this.shieldMesh && c !== this.shieldInner) {
         if (c.userData.origMaterial) {
@@ -307,7 +415,6 @@ export class PlayerTank {
     }
 
     if (!this.alive) {
-      // Wrecked tank smoke emitter
       if (Math.random() < 0.4) {
         this.particles.emitSmoke(
           new THREE.Vector3(this.position.x, 1.2, this.position.z),
@@ -319,19 +426,59 @@ export class PlayerTank {
       return;
     }
 
-    // 1. Boost logic
+    // 1. Smooth Dynamic Transformation Interpolation
+    this.transformProgress = THREE.MathUtils.lerp(this.transformProgress, this.targetTransform, dt * 5.0);
+    const t = this.transformProgress;
+
+    // Morph torso height: tank sits low (y=0.55), mech stands tall (y=2.2)
+    this.torsoGroup.position.y = THREE.MathUtils.lerp(0.55, 2.2, t);
+    this.turret.position.y = THREE.MathUtils.lerp(1.15, 2.9, t);
+
+    // Morph head elevation & scale
+    this.headGroup.position.y = THREE.MathUtils.lerp(0.2, 1.25, t);
+    const headScale = Math.max(0.01, t);
+    this.headGroup.scale.setScalar(headScale);
+
+    // Pulse reactor core
+    const reactorPulse = 1.0 + 0.3 * Math.sin(performance.now() * 0.009);
+    this.reactorLight.intensity = (0.5 + 2.5 * t) * reactorPulse;
+
+    // Morph legs from folded treads to upright walking bipedal limbs
+    for (let leg of this.legs) {
+      if (t > 0.05) {
+        // Legs unfold downwards
+        leg.thigh.position.y = THREE.MathUtils.lerp(0, -0.65, t);
+        leg.greave.position.y = THREE.MathUtils.lerp(0, -1.25, t);
+      } else {
+        leg.thigh.position.y = 0;
+        leg.greave.position.y = -0.15;
+      }
+    }
+
+    // Morph arms: In Mech mode, arms spread outwards and raise ready
+    this.rightArm.position.z = THREE.MathUtils.lerp(-0.6, -1.2, t);
+    this.leftArm.position.z = THREE.MathUtils.lerp(0.6, 1.2, t);
+    this.leftArm.rotation.x = THREE.MathUtils.lerp(0, 0.3, t);
+
+    // 2. Boost & Jump-Jet Logic
     if (input.isBoosting && this.boost > 5) {
       this.isBoosting = true;
       this.boost = Math.max(0, this.boost - this.boostDrainRate * dt);
       if (Math.random() < 0.6) {
         this.sound.play('player-boost', { volume: 0.35, pitchVar: 0.04 });
       }
+
+      // Mech Jump-Jet Thruster Flames
+      if (t > 0.5) {
+        const jetPos = this.position.clone().add(new THREE.Vector3(-1.2, 2.0, 0));
+        this.particles.emitSparks(jetPos, 4, { r: 0.2, g: 0.7, b: 1.0 }, 1.5);
+      }
     } else {
       this.isBoosting = false;
       this.boost = Math.min(this.maxBoost, this.boost + this.boostRechargeRate * dt);
     }
 
-    // 2. Throttle & Steering
+    // 3. Throttle & Steering
     const waterDamp = inWater ? 0.72 : 1.0;
     const topSpeed = (this.isBoosting ? this.maxForwardSpeed * 1.5 : this.maxForwardSpeed) * waterDamp;
     const accelRate = (this.isBoosting ? this.accel * 1.6 : this.accel) * (inWater ? 0.85 : 1.0);
@@ -351,7 +498,7 @@ export class PlayerTank {
       this.yaw += turnDir * this.turnSpeed * dt;
     }
 
-    // 3. Position update & Arena Boundaries
+    // 4. Position update & Arena Boundaries
     const forwardX = Math.cos(this.yaw);
     const forwardZ = -Math.sin(this.yaw);
 
@@ -367,18 +514,46 @@ export class PlayerTank {
       this.speed *= 0.5;
     }
 
-    // 4. Dynamic Suspension Pitch & Roll
+    // 5. Walking Animation in Mech Mode
+    if (t > 0.4 && Math.abs(this.speed) > 0.5) {
+      this.walkCycle += dt * 8.0 * (Math.abs(this.speed) / topSpeed);
+      const stride = Math.sin(this.walkCycle) * 0.45 * t;
+
+      this.legs[0].root.rotation.z = stride;
+      this.legs[1].root.rotation.z = -stride;
+
+      // Leg step impact sounds & stomps
+      this.stepTimer += dt;
+      if (this.stepTimer > 0.35) {
+        this.stepTimer = 0;
+        const footPos = this.position.clone();
+        this.particles.emitMechStomp(footPos, 0.7);
+        this.sound.play('mech-stomp', { volume: 0.45, pitchVar: 0.05 });
+      }
+    } else if (t <= 0.4) {
+      // Reset leg rotation in Tank mode
+      for (let leg of this.legs) {
+        leg.root.rotation.z = 0;
+      }
+    }
+
+    // 6. Dynamic Suspension Pitch & Roll
     const targetPitch = (this.speed / topSpeed) * 0.08;
     this.pitch = THREE.MathUtils.lerp(this.pitch, targetPitch, dt * 10);
 
     const targetRoll = input.moveX * (this.speed / topSpeed) * 0.1;
     this.roll = THREE.MathUtils.lerp(this.roll, targetRoll, dt * 8);
 
+    // Chassis recoil recovery
+    if (this.chassisRecoil > 0) {
+      this.chassisRecoil = Math.max(0, this.chassisRecoil - dt * 3.5);
+    }
+
     // Update group transform
-    this.group.position.set(this.position.x, 0, this.position.z);
+    this.group.position.set(this.position.x, this.jumpHeight, this.position.z);
     this.group.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
 
-    // 5. Track Marks & Exhaust VFX
+    // 7. Track Marks & Exhaust VFX
     if (Math.abs(this.speed) > 1.2 || (input.moveX !== 0 && Math.abs(this.speed) < 0.5)) {
       this.trackMarkTimer += dt;
       if (this.trackMarkTimer > 0.08) {
@@ -411,7 +586,7 @@ export class PlayerTank {
       );
     }
 
-    // 6. Turret Aiming
+    // 8. Turret Aiming (tracks mouse in full 3D)
     if (input.hasAimPoint) {
       const dx = input.aimPoint.x - this.position.x;
       const dz = input.aimPoint.z - this.position.z;
@@ -424,7 +599,7 @@ export class PlayerTank {
       }
     }
 
-    // 7. Barrel Recoil
+    // 9. Barrel Recoil
     if (this.barrelRecoil > 0) {
       this.barrelRecoil = Math.max(0, this.barrelRecoil - dt * 3.5);
       if (this.barrel) {
@@ -432,40 +607,90 @@ export class PlayerTank {
       }
     }
 
-    // 8. Firing Cannon
+    // 10. Weapons Firing
     this.fireTimer -= dt;
+    this.missileTimer -= dt;
+
     if ((input.isShooting || input.consumeFire()) && this.fireTimer <= 0) {
       this.shoot();
+    }
+
+    // Secondary Weapon: Mech Homing Missiles (on Right Click or secondary trigger)
+    if (this.mode === 'mech' && input.isBoosting && this.missileTimer <= 0) {
+      this.launchMissiles();
     }
   }
 
   shoot() {
-    this.fireTimer = this.fireCooldown;
     this.barrelRecoil = 1.0;
+    this.chassisRecoil = 0.8;
 
-    const muzzleOffset = new THREE.Vector3(3.2, 1.3, 0);
-    if (this.turret) muzzleOffset.applyEuler(this.turret.rotation);
-    muzzleOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
+    if (this.mode === 'mech') {
+      // Rapid-Fire Dual Cyber Buster Plasma Bolts
+      this.fireTimer = 0.16; // high rate of fire in mech mode!
 
-    this.muzzlePos.copy(this.position).add(muzzleOffset);
+      const muzzleOffsetR = new THREE.Vector3(3.2, 2.9, -1.2);
+      if (this.turret) muzzleOffsetR.applyEuler(this.turret.rotation);
+      muzzleOffsetR.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
 
-    const fireDir = muzzleOffset.clone().normalize();
-    fireDir.y = 0;
+      const firePos = this.position.clone().add(muzzleOffsetR);
+      const fireDir = muzzleOffsetR.clone().normalize();
+      fireDir.y = 0;
 
-    this.bullets.fire(this.muzzlePos, fireDir, true, this.damage, 70, false);
-    this.sound.play('player-shoot', { volume: 0.85, pitchVar: 0.08 });
+      this.bullets.fire(firePos, fireDir, true, 26, 85, false);
+      this.sound.play('plasma-shoot', { volume: 0.85, pitchVar: 0.08 });
+    } else {
+      // Heavy Tank Mode Armor-Piercing Cannon
+      this.fireTimer = this.fireCooldown;
+
+      const muzzleOffset = new THREE.Vector3(3.4, 1.3, 0);
+      if (this.turret) muzzleOffset.applyEuler(this.turret.rotation);
+      muzzleOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
+
+      this.muzzlePos.copy(this.position).add(muzzleOffset);
+      const fireDir = muzzleOffset.clone().normalize();
+      fireDir.y = 0;
+
+      this.bullets.fire(this.muzzlePos, fireDir, true, this.damage, 70, false);
+      this.sound.play('player-shoot', { volume: 0.9, pitchVar: 0.06 });
+    }
+  }
+
+  launchMissiles() {
+    this.missileTimer = this.missileCooldown;
+
+    // Launch dual homing rockets from left shoulder pod
+    for (let rz of [-0.3, 0.3]) {
+      const podOffset = new THREE.Vector3(1.8, 3.2, 1.2 + rz);
+      if (this.turret) podOffset.applyEuler(this.turret.rotation);
+      podOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
+
+      const origin = this.position.clone().add(podOffset);
+      const dir = podOffset.clone().normalize();
+      dir.y = 0.35; // launch with upward trajectory
+
+      this.bullets.fire(origin, dir, true, 45, 55, false, true);
+    }
+
+    this.sound.play('missile-launch', { volume: 0.95 });
   }
 
   takeDamage(amount, hitPos) {
     if (!this.alive) return;
     if (this.shieldTimer > 0) {
-      // Shield absorbs hit with flash!
       this.particles.emitSparks(hitPos, 10, { r: 0.2, g: 0.8, b: 1.0 });
       return;
     }
 
-    this.health = Math.max(0, this.health - amount);
-    this.particles.emitSparks(hitPos, 14, { r: 1, g: 0.4, b: 0.1 });
+    // Mech Kinetic Shield absorbs 35% incoming kinetic damage
+    const finalDmg = this.mode === 'mech' ? Math.round(amount * 0.65) : amount;
+    this.health = Math.max(0, this.health - finalDmg);
+
+    if (this.mode === 'mech') {
+      this.particles.emitSparks(hitPos, 14, { r: 0.2, g: 0.8, b: 1.0 });
+    } else {
+      this.particles.emitSparks(hitPos, 14, { r: 1, g: 0.4, b: 0.1 });
+    }
     this.sound.play('player-hit', { volume: 0.9 });
 
     if (this.health <= 0) {
@@ -485,7 +710,6 @@ export class PlayerTank {
 
   die() {
     this.alive = false;
-    // CRITICAL: NEVER HIDE THE TANK! It stays as an armored smoking wreck!
     this.group.visible = true;
 
     // Convert mesh materials to charred battle wreck
@@ -502,7 +726,7 @@ export class PlayerTank {
       }
     });
 
-    this.particles.emitExplosion(this.position, 2.5);
+    this.particles.emitExplosion(this.position, 2.8);
     this.sound.play('player-explode', { volume: 1.0 });
   }
 }

@@ -113,6 +113,52 @@ export class ParticleSystem {
       this.scene.add(light);
       this.flashLights.push({ light, active: false, life: 0, maxLife: 0.1 });
     }
+
+    // 6. Realistic 3D Brass Shell Casings Pool
+    this.maxShellCasings = 24;
+    this.shellCasings = [];
+    const casingGeo = new THREE.CylinderGeometry(0.07, 0.08, 0.42, 8);
+    casingGeo.rotateZ(Math.PI / 2);
+    const casingMat = new THREE.MeshStandardMaterial({
+      color: 0xdeb841, // Polished military brass
+      metalness: 0.85,
+      roughness: 0.28
+    });
+    for (let i = 0; i < this.maxShellCasings; i++) {
+      const mesh = new THREE.Mesh(casingGeo, casingMat);
+      mesh.visible = false;
+      mesh.castShadow = true;
+      this.scene.add(mesh);
+      this.shellCasings.push({
+        mesh,
+        active: false,
+        life: 0,
+        maxLife: 4.5,
+        vx: 0, vy: 0, vz: 0,
+        rx: 0, ry: 0, rz: 0,
+        bounceCount: 0
+      });
+    }
+
+    // 7. Ground Impact Scorch Craters Pool
+    this.maxCraters = 20;
+    this.craters = [];
+    const craterGeo = new THREE.RingGeometry(0.15, 1.35, 16);
+    craterGeo.rotateX(-Math.PI / 2);
+    const craterMat = new THREE.MeshBasicMaterial({
+      color: 0x111317,
+      transparent: true,
+      opacity: 0.65,
+      depthWrite: false
+    });
+    for (let i = 0; i < this.maxCraters; i++) {
+      const mesh = new THREE.Mesh(craterGeo, craterMat.clone());
+      mesh.position.y = 0.03;
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.craters.push({ mesh, active: false, life: 0, maxLife: 14 });
+    }
+    this.craterIndex = 0;
   }
 
   emitSparks(pos, count = 15, color = { r: 1, g: 0.7, b: 0.2 }, speedScale = 1.0) {
@@ -214,6 +260,71 @@ export class ParticleSystem {
       tm.life = 0;
       tm.maxLife = 8.0; // Fades out slowly
     }
+  }
+
+  emitShellCasing(pos, facingDir, isHeavy = false) {
+    for (let c of this.shellCasings) {
+      if (!c.active) {
+        c.active = true;
+        c.mesh.visible = true;
+        c.life = 0;
+        c.maxLife = isHeavy ? 5.5 : 4.0;
+        c.bounceCount = 0;
+
+        // Position at breech
+        c.mesh.position.set(pos.x, pos.y, pos.z);
+        const scale = isHeavy ? 1.6 : 1.0;
+        c.mesh.scale.set(scale, scale, scale);
+
+        // Eject perpendicular to barrel (to the right/rear) with upward arc
+        const sideDir = new THREE.Vector3(-facingDir.z, 0, facingDir.x).normalize();
+        const randJitter = (Math.random() - 0.5) * 0.4;
+        c.vx = (sideDir.x * 3.8 - facingDir.x * 1.5 + randJitter) * (0.8 + Math.random() * 0.4);
+        c.vy = 4.2 + Math.random() * 2.2;
+        c.vz = (sideDir.z * 3.8 - facingDir.z * 1.5 + randJitter) * (0.8 + Math.random() * 0.4);
+
+        // Spin
+        c.rx = (Math.random() - 0.5) * 22;
+        c.ry = (Math.random() - 0.5) * 18;
+        c.rz = (Math.random() - 0.5) * 25;
+        break;
+      }
+    }
+  }
+
+  emitImpactCrater(pos, scale = 1.0) {
+    const c = this.craters[this.craterIndex];
+    this.craterIndex = (this.craterIndex + 1) % this.maxCraters;
+
+    c.active = true;
+    c.mesh.visible = true;
+    c.mesh.position.set(pos.x, 0.03, pos.z);
+    c.mesh.scale.setScalar(scale);
+    c.mesh.material.opacity = 0.75;
+    c.life = 0;
+    c.maxLife = 12.0;
+
+    // Small dust puff
+    this.emitSmoke(pos, 2, scale * 0.8, 0x332822);
+  }
+
+  emitMechStomp(pos, scale = 1.0) {
+    // Ground shockwave
+    for (let sw of this.shockwaves) {
+      if (!sw.active) {
+        sw.active = true;
+        sw.mesh.visible = true;
+        sw.mesh.position.set(pos.x, 0.06, pos.z);
+        sw.mesh.scale.setScalar(0.3);
+        sw.mesh.material.opacity = 0.8;
+        sw.growthRate = 18 * scale;
+        sw.life = 0;
+        sw.maxLife = 0.35;
+        break;
+      }
+    }
+    // Dirt dust ring
+    this.emitSmoke(pos, 4, scale * 1.2, 0x4d4235);
   }
 
   emitMuzzleFlash(pos, dir) {
@@ -334,6 +445,68 @@ export class ParticleSystem {
           fl.light.intensity = 0;
         } else {
           fl.light.intensity *= Math.max(0, 1 - (fl.life / fl.maxLife) * 2.5);
+        }
+      }
+    }
+
+    // 6. Update Realistic Brass Shell Casings
+    for (let sc of this.shellCasings) {
+      if (sc.active) {
+        sc.life += dt;
+        if (sc.life >= sc.maxLife) {
+          sc.active = false;
+          sc.mesh.visible = false;
+          continue;
+        }
+
+        // Apply realistic gravity
+        sc.vy -= 24 * dt;
+        sc.mesh.position.x += sc.vx * dt;
+        sc.mesh.position.y += sc.vy * dt;
+        sc.mesh.position.z += sc.vz * dt;
+
+        // Ground collision & realistic restitution bounce
+        if (sc.mesh.position.y <= 0.04) {
+          sc.mesh.position.y = 0.04;
+          if (sc.bounceCount < 3 && Math.abs(sc.vy) > 0.6) {
+            sc.vy = -sc.vy * 0.45; // Bounce up
+            sc.vx *= 0.65;
+            sc.vz *= 0.65;
+            sc.rx *= 0.5;
+            sc.rz *= 0.5;
+            sc.bounceCount++;
+          } else {
+            sc.vy = 0;
+            sc.vx *= 0.85;
+            sc.vz *= 0.85;
+            sc.rx = 0;
+            sc.rz = 0;
+          }
+        } else {
+          // Tumble in the air
+          sc.mesh.rotation.x += sc.rx * dt;
+          sc.mesh.rotation.y += sc.ry * dt;
+          sc.mesh.rotation.z += sc.rz * dt;
+        }
+
+        // Slight fade out at end of life
+        if (sc.life > sc.maxLife - 1.0) {
+          const fade = (sc.maxLife - sc.life);
+          sc.mesh.scale.setScalar(Math.max(0.01, fade));
+        }
+      }
+    }
+
+    // 7. Update Scorch Craters
+    for (let c of this.craters) {
+      if (c.active) {
+        c.life += dt;
+        if (c.life >= c.maxLife) {
+          c.active = false;
+          c.mesh.visible = false;
+        } else {
+          const fade = 1 - c.life / c.maxLife;
+          c.mesh.material.opacity = fade * 0.65;
         }
       }
     }

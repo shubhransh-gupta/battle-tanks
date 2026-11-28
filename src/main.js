@@ -12,6 +12,7 @@ import { Arena } from './world/Arena.js';
 import { BulletSystem } from './entities/Bullet.js';
 import { PlayerTank } from './entities/PlayerTank.js';
 import { FodderTank } from './entities/FodderTank.js';
+import { GoliathTank } from './entities/GoliathTank.js';
 import { BossTank } from './entities/BossTank.js';
 import { PropManager } from './entities/Prop.js';
 import { CollectibleManager } from './entities/Collectible.js';
@@ -36,6 +37,7 @@ class Game {
     // 2. Entities (Instantiated after assets load)
     this.player = null;
     this.enemies = [];
+    this.goliaths = [];
     this.boss = null;
 
     // 3. UI
@@ -95,8 +97,25 @@ class Game {
       return this.engine.toggleCameraMode();
     };
 
+    this.hud.onToggleTransform = () => {
+      if (this.player && this.player.alive) {
+        const mode = this.player.toggleTransform();
+        this.engine.addShake(0.7);
+        this.hud.updateTransformerMode(mode);
+        this.hud.showBollywoodCallout(
+          mode === 'mech'
+            ? '🤖 AUTOBOT TRANSFORMER ONLINE! ⚡'
+            : '🛡️ ARMORED TANK CRUISER ENGAGED! 🏎️'
+        );
+        return mode;
+      }
+      return 'tank';
+    };
+
     this.input.onKeyAction = (code) => {
-      if (code === 'KeyR') {
+      if (code === 'KeyT' || code === 't' || code === 'T') {
+        if (this.hud.onToggleTransform) this.hud.onToggleTransform();
+      } else if (code === 'KeyR') {
         if (!this.player || !this.player.alive) {
           this.startBattle();
         } else {
@@ -167,6 +186,12 @@ class Game {
     }
     this.enemies = [];
 
+    // Clear active goliaths
+    for (let g of this.goliaths) {
+      this.engine.scene.remove(g.group);
+    }
+    this.goliaths = [];
+
     // Clear boss if alive
     if (this.boss) {
       this.boss.alive = false;
@@ -184,24 +209,49 @@ class Game {
     this.wave = waveNum;
     this.waveInProgress = true;
 
-    // Boss Wave!
+    // Clear previous wave goliaths
+    for (let g of this.goliaths) {
+      this.engine.scene.remove(g.group);
+    }
+    this.goliaths = [];
+
+    // Boss Wave! (Wave 5)
     if (waveNum === 5) {
       this.boss.spawn(0, -110, Math.PI);
-      this.engine.addShake(1.4);
-      this.hud.showBollywoodCallout('⚠️ WARNING: TITAN MK-IV BOSS DETECTED! ⚠️');
+      this.engine.addShake(1.6);
+      this.hud.showBollywoodCallout('⚠️ WARNING: TITAN MK-IV DREADNOUGHT INCOMING! ⚠️');
       this.music.speakQuote('boss');
 
-      // Escort fodder tanks
+      // Escort goliath & fodder tanks
+      this.spawnGoliath(0, -75);
       this.spawnFodder(-35, -95);
       this.spawnFodder(35, -95);
-      this.spawnFodder(-70, -110);
       return;
+    }
+
+    // Wave 2: 1 Goliath Behemoth Mini-Boss + 4 Scouts
+    if (waveNum === 2) {
+      this.hud.showBollywoodCallout('WAVE 02: GOLIATH BEHEMOTH DETECTED! 💀');
+      this.spawnGoliath(0, -75);
+    }
+    // Wave 3: 2 Goliath Behemoths guarding bridges + 5 Scouts
+    else if (waveNum === 3) {
+      this.hud.showBollywoodCallout('WAVE 03: TWIN GOLIATH SIEGE SQUAD! ⚠️');
+      this.spawnGoliath(-85, -45);
+      this.spawnGoliath(75, 55);
+    }
+    // Wave 4: 3 Goliath Behemoths attacking in pincer formation + 6 Scouts
+    else if (waveNum === 4) {
+      this.hud.showBollywoodCallout('WAVE 04: HEAVY GOLIATH ARMOR BATTALION! 🔥');
+      this.spawnGoliath(-60, -80);
+      this.spawnGoliath(60, -80);
+      this.spawnGoliath(0, 95);
+    } else {
+      this.hud.showBollywoodCallout(`WAVE ${waveNum}: COMBAT SQUAD ENGAGED! 🔥`);
     }
 
     // Normal waves: spawn fodder squad across tactical sectors
     const count = Math.min(8, 2 + waveNum);
-    this.hud.showBollywoodCallout(`WAVE ${waveNum}: COMBAT SQUAD ENGAGED! 🔥`);
-
     const spawnPositions = [
       { x: 55, z: -55 },
       { x: -65, z: -45 },
@@ -222,6 +272,19 @@ class Game {
       const jitterZ = (Math.random() * 2 - 1) * 6;
       this.spawnFodder(sp.x + jitterX, sp.z + jitterZ);
     }
+  }
+
+  spawnGoliath(x, z) {
+    const goliath = new GoliathTank(
+      this.engine.scene,
+      this.assets,
+      this.particles,
+      this.sound,
+      this.bullets,
+      this.goliaths.length
+    );
+    goliath.spawn(x, z, Math.random() * Math.PI * 2);
+    this.goliaths.push(goliath);
   }
 
   spawnFodder(x, z) {
@@ -285,7 +348,7 @@ class Game {
       this.props.resolveTankCollision(this.player.position, 2.2);
     }
 
-    // 4. Update Fodder Enemies
+    // 4. Update Fodder Scout Enemies
     let activeEnemyCount = 0;
     for (let enemy of this.enemies) {
       if (enemy.alive) {
@@ -295,19 +358,37 @@ class Game {
       }
     }
 
-    // 5. Update Boss Tank
+    // 4b. Update Goliath Siege Behemoths
+    for (let goliath of this.goliaths) {
+      if (goliath.alive) {
+        activeEnemyCount++;
+        goliath.update(dt, this.player);
+        this.props.resolveTankCollision(goliath.position, 2.8);
+      }
+    }
+
+    // 5. Update Boss Tank (with Transformer War Mech Phase 2)
     if (this.boss && this.boss.alive) {
       activeEnemyCount++;
-      this.boss.update(dt, this.player, () => {
-        this.spawnFodder(this.boss.position.x - 14, this.boss.position.z);
-        this.spawnFodder(this.boss.position.x + 14, this.boss.position.z);
-        this.hud.showBollywoodCallout('TITAN ENRAGED! DHAMAKA! 💥');
-      });
+      this.boss.update(
+        dt,
+        this.player,
+        () => {
+          this.spawnFodder(this.boss.position.x - 14, this.boss.position.z);
+          this.spawnFodder(this.boss.position.x + 14, this.boss.position.z);
+          this.hud.showBollywoodCallout('TITAN ENRAGED! DHAMAKA! 💥');
+        },
+        () => {
+          this.engine.addShake(2.0);
+          this.hud.showBollywoodCallout('🤖 BOSS TRANSFORMED INTO WAR MECH! ⚠️');
+          this.music.speakQuote('boss');
+        }
+      );
       this.props.resolveTankCollision(this.boss.position, 4.2);
     }
 
     // 6. Update Bullets & Collisions
-    const combatTargets = [this.player, ...this.enemies];
+    const combatTargets = [this.player, ...this.enemies, ...this.goliaths];
     if (this.boss && this.boss.alive) combatTargets.push(this.boss);
 
     this.bullets.update(dt, combatTargets, (bullet, target) => {
@@ -316,15 +397,17 @@ class Game {
       if (!target.alive) {
         if (!target.isPlayer) {
           this.kills++;
-          const pts = target.isBoss ? 3500 : 450;
+          const pts = target.isBoss ? 3500 : (target.isGoliath ? 1200 : 450);
           this.score += pts;
 
           // Bollywood callout on kill!
-          const calloutText = this.music.speakQuote('kill') || 'DHAMAKA!';
+          const calloutText = target.isGoliath
+            ? 'GOLIATH BEHEMOTH DESTROYED! 💥'
+            : (this.music.speakQuote('kill') || 'DHAMAKA!');
           this.hud.showBollywoodCallout(calloutText);
 
           // Drop collectibles
-          if (Math.random() < 0.45) {
+          if (target.isGoliath || Math.random() < 0.45) {
             const dropType = Math.random() < 0.5 ? 'tools' : 'fuel';
             this.collectibles.spawn(dropType, target.position.x, target.position.z);
           }
@@ -416,7 +499,7 @@ class Game {
       eqLevels
     );
 
-    this.hud.updateMinimap(this.player, this.enemies, this.boss, this.collectibles, this.arena);
+    this.hud.updateMinimap(this.player, this.enemies, this.boss, this.collectibles, this.arena, this.goliaths);
   }
 }
 

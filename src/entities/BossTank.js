@@ -1,6 +1,10 @@
 /**
- * BossTank.js - Titan MK-IV Heavy Siege Battle Mech
- * Colossal triple-turret armor boss with enrage phase, mortar barrage, and spotlight.
+ * BossTank.js - Titan MK-IV Heavy Siege Dreadnought & Transformer War Mech
+ * Features:
+ * - Phase 1: Colossal triple-turret armor siege tank with heavy treads
+ * - Phase 2 (HP < 55%): TRANSFORMS INTO THE TITAN WAR MECH!
+ *   Giant hydraulic walker legs deploy, chassis elevates to 12m height, twin missile pods unlimber,
+ *   sweeping crimson death-ray eye, 5-way spread cannon barrages, and seismic footfall shockwaves!
  */
 import * as THREE from 'three';
 
@@ -15,54 +19,40 @@ export class BossTank {
     this.isPlayer = false;
     this.isBoss = true;
     this.alive = false;
-    this.hitRadius = 3.8;
+    this.hitRadius = 4.0;
     this.hitSound = 'boss-hit';
 
-    this.maxHealth = 700;
-    this.health = 700;
-    this.damage = 18;
+    this.maxHealth = 850;
+    this.health = 850;
+    this.damage = 22;
 
     this.position = new THREE.Vector3(0, 0, -45);
     this.yaw = Math.PI;
     this.speed = 0;
-    this.maxSpeed = 4.2;
-    this.turnSpeed = 1.2;
+    this.maxSpeed = 4.5;
+    this.turnSpeed = 1.3;
 
-    this.fireCooldown = 2.4;
+    this.fireCooldown = 2.2;
     this.fireTimer = 2.0;
+    this.missileTimer = 3.5;
 
+    // Transformer States
     this.isEnraged = false;
-    this.hasEnragedTriggered = false;
+    this.isTransformed = false;
+    this.transformProgress = 0.0;
+    this.targetTransform = 0.0;
+    this.walkCycle = 0.0;
+    this.stepTimer = 0.0;
 
     this.setupMesh();
   }
 
   setupMesh() {
     this.group = new THREE.Group();
-    const model = this.assets ? this.assets.getModel('boss') : null;
-
-    if (model) {
-      this.model = model;
-      this.model.scale.setScalar(3.2);
-      this.model.position.y = 0; // Grounds tracks
-      this.group.add(this.model);
-
-      this.body = this.model.getObjectByName('Boss_Body');
-      this.turret = this.model.getObjectByName('Boss_Turret');
-      this.barrel = this.model.getObjectByName('Boss_Barrel');
-      this.engine = this.model.getObjectByName('Boss_Engine');
-
-      const redGlow = new THREE.MeshBasicMaterial({ color: 0xff0033 });
-      for (let lName of ['Boss_Light_1A', 'Boss_Light_1B', 'Boss_Light_1C', 'Boss_Light_2C']) {
-        const l = this.model.getObjectByName(lName);
-        if (l && l.isMesh) l.material = redGlow;
-      }
-    } else {
-      this.buildProceduralBoss();
-    }
+    this.buildProceduralBoss();
 
     // Heavy crimson spotlight / core
-    this.eyeLight = new THREE.PointLight(0xff1122, 6.0, 35);
+    this.eyeLight = new THREE.PointLight(0xff1122, 6.0, 45);
     this.eyeLight.position.set(0, 3.2, 0);
     this.group.add(this.eyeLight);
 
@@ -72,76 +62,153 @@ export class BossTank {
 
   buildProceduralBoss() {
     const bossMat = new THREE.MeshStandardMaterial({
-      color: 0x1f1f23,
+      color: 0x181a1f, // Deep Obsidian Metal
       roughness: 0.35,
-      metalness: 0.75
+      metalness: 0.8
     });
     const orangeMat = new THREE.MeshStandardMaterial({
-      color: 0xe05600,
-      roughness: 0.4,
-      metalness: 0.6
+      color: 0xd95300, // Heavy War Mech Orange
+      roughness: 0.38,
+      metalness: 0.65
     });
     const darkMat = new THREE.MeshStandardMaterial({
-      color: 0x0f1013,
-      roughness: 0.85,
-      metalness: 0.1
+      color: 0x0d0e12,
+      roughness: 0.88,
+      metalness: 0.15
     });
     const redGlowMat = new THREE.MeshBasicMaterial({ color: 0xff0033 });
+    const missileWarheadMat = new THREE.MeshBasicMaterial({ color: 0xff4400 });
 
-    // Chassis
+    // 1. Chassis Body Group
     this.body = new THREE.Group();
     this.body.position.y = 0.8;
 
-    const hullGeo = new THREE.BoxGeometry(5.8, 1.6, 4.4);
+    const hullGeo = new THREE.BoxGeometry(6.2, 1.8, 4.6);
     const hull = new THREE.Mesh(hullGeo, bossMat);
     hull.castShadow = true;
     hull.receiveShadow = true;
     this.body.add(hull);
 
-    // Giant Tracks
-    for (let side of [-2.4, 2.4]) {
-      const trackGeo = new THREE.BoxGeometry(6.6, 1.4, 0.8);
+    // Giant Caterpillar Tracks
+    this.tracks = [];
+    for (let side of [-2.6, 2.6]) {
+      const trackGroup = new THREE.Group();
+      trackGroup.position.set(0, -0.2, side);
+
+      const trackGeo = new THREE.BoxGeometry(7.2, 1.5, 0.9);
       const track = new THREE.Mesh(trackGeo, darkMat);
-      track.position.set(0, -0.2, side);
       track.castShadow = true;
       track.receiveShadow = true;
-      this.body.add(track);
+      trackGroup.add(track);
+
+      // Road wheels
+      for (let wx = -2.7; wx <= 2.7; wx += 1.35) {
+        const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.95, 12);
+        wheelGeo.rotateX(Math.PI / 2);
+        const wheel = new THREE.Mesh(wheelGeo, bossMat);
+        wheel.position.set(wx, 0, 0);
+        trackGroup.add(wheel);
+      }
+
+      this.body.add(trackGroup);
+      this.tracks.push(trackGroup);
     }
 
-    // Heavy orange armor plates
-    const plateGeo = new THREE.BoxGeometry(2.4, 0.3, 3.6);
+    // Heavy Front Ram Armor
+    const plateGeo = new THREE.BoxGeometry(2.6, 0.4, 4.0);
     const plate = new THREE.Mesh(plateGeo, orangeMat);
-    plate.position.set(1.4, 0.85, 0);
+    plate.position.set(1.8, 0.95, 0);
     this.body.add(plate);
+
+    // 2. Transformer Walker Legs (Folded in Phase 1, deploy in Phase 2)
+    this.legs = [];
+    for (let side of [-2.4, 2.4]) {
+      const legRoot = new THREE.Group();
+      legRoot.position.set(0, -0.2, side);
+
+      const thighGeo = new THREE.BoxGeometry(1.2, 2.8, 0.8);
+      const thigh = new THREE.Mesh(thighGeo, bossMat);
+      thigh.position.set(0, -1.4, 0);
+      thigh.castShadow = true;
+      legRoot.add(thigh);
+
+      const shinGeo = new THREE.BoxGeometry(1.0, 2.6, 0.7);
+      const shin = new THREE.Mesh(shinGeo, orangeMat);
+      shin.position.set(0, -3.2, 0);
+      shin.castShadow = true;
+      legRoot.add(shin);
+
+      const footGeo = new THREE.BoxGeometry(2.4, 0.6, 1.4);
+      const foot = new THREE.Mesh(footGeo, darkMat);
+      foot.position.set(0.6, -4.6, 0);
+      legRoot.add(foot);
+
+      legRoot.scale.set(0.01, 0.01, 0.01); // hidden until transformed
+      legRoot.visible = false;
+      this.body.add(legRoot);
+      this.legs.push({ root: legRoot, thigh, shin, foot, side });
+    }
 
     this.group.add(this.body);
 
-    // Heavy Siege Turret
+    // 3. Heavy Siege Turret / Mech Torso
     this.turret = new THREE.Group();
-    this.turret.position.set(0.2, 2.2, 0);
+    this.turret.position.set(0.2, 2.4, 0);
 
-    const turretGeo = new THREE.BoxGeometry(2.8, 1.2, 2.8);
+    const turretGeo = new THREE.BoxGeometry(3.6, 1.5, 3.4);
     const turretMesh = new THREE.Mesh(turretGeo, bossMat);
     turretMesh.castShadow = true;
     this.turret.add(turretMesh);
 
-    // Glowing Eye Core
-    const eyeGeo = new THREE.BoxGeometry(0.2, 0.4, 1.4);
+    // Crimson Death-Ray Optic Visor
+    const eyeGeo = new THREE.BoxGeometry(0.3, 0.45, 1.8);
     const eye = new THREE.Mesh(eyeGeo, redGlowMat);
-    eye.position.set(1.45, 0.1, 0);
+    eye.position.set(1.85, 0.15, 0);
     this.turret.add(eye);
 
-    // Triple Heavy Barrels
-    this.barrel = new THREE.Group();
-    this.barrel.position.set(1.4, 0, 0);
+    // Twin Shoulder Rocket Pods (Folded down in tank mode, raised in mech mode)
+    this.rocketPods = [];
+    for (let pz of [-1.9, 1.9]) {
+      const podGroup = new THREE.Group();
+      podGroup.position.set(-0.4, 1.2, pz);
 
-    for (let bz of [-0.65, 0, 0.65]) {
-      const barrelGeo = new THREE.CylinderGeometry(0.2, 0.22, 3.8, 12);
+      const podGeo = new THREE.BoxGeometry(1.6, 1.0, 1.1);
+      const pod = new THREE.Mesh(podGeo, orangeMat);
+      pod.castShadow = true;
+      podGroup.add(pod);
+
+      // 6 rocket silos per pod
+      for (let rx of [-0.4, 0, 0.4]) {
+        for (let ry of [-0.22, 0.22]) {
+          const siloGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.35, 8);
+          siloGeo.rotateZ(Math.PI / 2);
+          const silo = new THREE.Mesh(siloGeo, missileWarheadMat);
+          silo.position.set(0.85, ry, rx);
+          podGroup.add(silo);
+        }
+      }
+
+      this.turret.add(podGroup);
+      this.rocketPods.push(podGroup);
+    }
+
+    // Triple Heavy Siege Cannons
+    this.barrel = new THREE.Group();
+    this.barrel.position.set(1.8, 0, 0);
+
+    for (let bz of [-0.85, 0, 0.85]) {
+      const barrelGeo = new THREE.CylinderGeometry(0.22, 0.25, 4.8, 12);
       barrelGeo.rotateZ(-Math.PI / 2);
       const barrelMesh = new THREE.Mesh(barrelGeo, darkMat);
-      barrelMesh.position.set(1.9, 0, bz);
+      barrelMesh.position.set(2.4, 0, bz);
       barrelMesh.castShadow = true;
       this.barrel.add(barrelMesh);
+
+      const muzzleBrakeGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.7, 12);
+      muzzleBrakeGeo.rotateZ(-Math.PI / 2);
+      const muzzleBrake = new THREE.Mesh(muzzleBrakeGeo, orangeMat);
+      muzzleBrake.position.set(4.8, 0, bz);
+      this.barrel.add(muzzleBrake);
     }
 
     this.turret.add(this.barrel);
@@ -155,16 +222,53 @@ export class BossTank {
     this.health = this.maxHealth;
     this.alive = true;
     this.isEnraged = false;
-    this.hasEnragedTriggered = false;
+    this.isTransformed = false;
+    this.transformProgress = 0.0;
+    this.targetTransform = 0.0;
+    this.fireCooldown = 2.2;
+    this.maxSpeed = 4.5;
 
     this.group.position.set(this.position.x, 0, this.position.z);
     this.group.rotation.y = this.yaw;
     this.group.visible = true;
 
+    // Reset legs & pods
+    for (let leg of this.legs) {
+      leg.root.scale.set(0.01, 0.01, 0.01);
+      leg.root.visible = false;
+    }
+    for (let pod of this.rocketPods) {
+      pod.position.y = 0.6;
+    }
+    this.body.position.y = 0.8;
+    this.turret.position.y = 2.4;
+
     this.sound.play('boss-move-loop', { volume: 0.6, loop: true });
   }
 
-  update(dt, player, onEnrage) {
+  transformToMech(onTransform) {
+    this.isTransformed = true;
+    this.isEnraged = true;
+    this.targetTransform = 1.0;
+    this.maxSpeed = 6.6;
+    this.fireCooldown = 1.4;
+    this.turnSpeed = 1.8;
+
+    // Activate Walker Legs
+    for (let leg of this.legs) {
+      leg.root.visible = true;
+    }
+
+    // Heavy shockwave & transformer steam
+    this.particles.emitExplosion(this.position, 2.5);
+    this.particles.emitSmoke(this.position, 12, 2.2, 0x551111);
+    this.sound.play('boss-explode', { position: this.position, volume: 1.2 });
+    this.sound.play('player-transform', { volume: 1.0 });
+
+    if (onTransform) onTransform();
+  }
+
+  update(dt, player, onEnrage, onTransform) {
     if (!this.alive) {
       if (Math.random() < 0.4) {
         this.particles.emitSmoke(
@@ -177,21 +281,37 @@ export class BossTank {
       return;
     }
 
-    // Check enrage state (under 50% health)
-    if (this.health < this.maxHealth * 0.5 && !this.hasEnragedTriggered) {
-      this.isEnraged = true;
-      this.hasEnragedTriggered = true;
-      this.fireCooldown = 1.5;
-      this.maxSpeed = 5.6;
-      if (this.eyeLight) this.eyeLight.color.setHex(0xff0000);
-      if (onEnrage) onEnrage();
+    // Check Transformer Phase (HP < 55%)
+    if (this.health < this.maxHealth * 0.55 && !this.isTransformed) {
+      this.transformToMech(onTransform);
+    }
+
+    // Smooth Transformation Interpolation
+    if (this.transformProgress < this.targetTransform) {
+      this.transformProgress = THREE.MathUtils.lerp(this.transformProgress, this.targetTransform, dt * 2.5);
+      const t = this.transformProgress;
+
+      // Body elevates from 0.8m to 4.2m height!
+      this.body.position.y = THREE.MathUtils.lerp(0.8, 4.2, t);
+      this.turret.position.y = THREE.MathUtils.lerp(2.4, 5.8, t);
+
+      // Rocket pods rise and angle forward
+      for (let pod of this.rocketPods) {
+        pod.position.y = THREE.MathUtils.lerp(0.6, 1.6, t);
+        pod.rotation.x = THREE.MathUtils.lerp(0, 0.25, t);
+      }
+
+      // Leg scale unfolds
+      for (let leg of this.legs) {
+        leg.root.scale.setScalar(THREE.MathUtils.lerp(0.01, 1.0, t));
+      }
     }
 
     const distToPlayer = player && player.alive
       ? Math.hypot(player.position.x - this.position.x, player.position.z - this.position.z)
       : 999;
 
-    // Movement: steadily approach player
+    // Movement: Advance toward player
     if (player && player.alive) {
       const targetDx = player.position.x - this.position.x;
       const targetDz = player.position.z - this.position.z;
@@ -201,7 +321,7 @@ export class BossTank {
 
       this.yaw += Math.sign(diff) * Math.min(Math.abs(diff), this.turnSpeed * dt);
 
-      if (distToPlayer > 18) {
+      if (distToPlayer > (this.isTransformed ? 14 : 20)) {
         const forwardX = Math.cos(this.yaw);
         const forwardZ = -Math.sin(this.yaw);
         this.speed = THREE.MathUtils.lerp(this.speed, this.maxSpeed, dt * 2.0);
@@ -222,6 +342,21 @@ export class BossTank {
     this.group.position.set(this.position.x, 0, this.position.z);
     this.group.rotation.y = this.yaw;
 
+    // Mech Walking Animation in Phase 2
+    if (this.isTransformed && Math.abs(this.speed) > 0.5) {
+      this.walkCycle += dt * 6.5 * (Math.abs(this.speed) / this.maxSpeed);
+      const stride = Math.sin(this.walkCycle) * 0.35;
+      this.legs[0].root.rotation.z = stride;
+      this.legs[1].root.rotation.z = -stride;
+
+      this.stepTimer += dt;
+      if (this.stepTimer > 0.45) {
+        this.stepTimer = 0;
+        this.particles.emitMechStomp(this.position, 1.8);
+        this.sound.play('mech-stomp', { volume: 0.8, pitchVar: 0.08 });
+      }
+    }
+
     // Turret aim at player
     if (player && player.alive) {
       const aimDx = player.position.x - this.position.x;
@@ -234,21 +369,32 @@ export class BossTank {
         this.turret.rotation.y = THREE.MathUtils.lerp(this.turret.rotation.y, turretRel, dt * 6);
       }
 
-      // Firing triple barrage
+      // Firing Triple / 5-Way Barrage
       this.fireTimer -= dt;
-      if (this.fireTimer <= 0 && distToPlayer < 65) {
+      if (this.fireTimer <= 0 && distToPlayer < 70) {
         this.shoot(player);
+      }
+
+      // Secondary Homing Missile Barrage in Mech Mode
+      if (this.isTransformed) {
+        this.missileTimer -= dt;
+        if (this.missileTimer <= 0 && distToPlayer < 75) {
+          this.launchMissiles(player);
+        }
       }
     }
   }
 
   shoot(player) {
-    this.fireTimer = this.fireCooldown + (Math.random() * 0.4 - 0.2);
+    this.fireTimer = this.fireCooldown + (Math.random() * 0.3 - 0.15);
 
-    // Spread of 3 bullets
-    const spreadAngles = [-0.18, 0, 0.18];
+    // In Phase 2 War Mech mode, fire 5-way spread cannons! Otherwise triple spread
+    const spreadAngles = this.isTransformed
+      ? [-0.28, -0.14, 0, 0.14, 0.28]
+      : [-0.18, 0, 0.18];
+
     for (let angle of spreadAngles) {
-      const muzzleOffset = new THREE.Vector3(4.8, 2.2, 0);
+      const muzzleOffset = new THREE.Vector3(5.6, this.isTransformed ? 5.8 : 2.4, 0);
       if (this.turret) muzzleOffset.applyEuler(this.turret.rotation);
       muzzleOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
 
@@ -257,10 +403,29 @@ export class BossTank {
       dir.y = 0;
       dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
 
-      this.bullets.fire(origin, dir, false, this.damage, 42, true);
+      this.bullets.fire(origin, dir, false, this.damage, 48, true);
     }
 
-    this.sound.play('boss-shoot', { volume: 0.95 });
+    this.sound.play('boss-shoot', { volume: 1.0 });
+  }
+
+  launchMissiles(player) {
+    this.missileTimer = 3.6;
+
+    // Launch heavy rockets from both shoulder pods
+    for (let pz of [-1.9, 1.9]) {
+      const podOffset = new THREE.Vector3(0.5, 6.2, pz);
+      if (this.turret) podOffset.applyEuler(this.turret.rotation);
+      podOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
+
+      const origin = this.position.clone().add(podOffset);
+      const dir = podOffset.clone().normalize();
+      dir.y = 0.4;
+
+      this.bullets.fire(origin, dir, false, 28, 48, true, true);
+    }
+
+    this.sound.play('missile-launch', { volume: 0.9 });
   }
 
   takeDamage(amount, hitPos) {
@@ -277,24 +442,11 @@ export class BossTank {
 
   die() {
     this.alive = false;
-    // Titan wreck remains permanently visible on the battlefield!
     this.group.visible = true;
 
-    if (this.eyeLight) this.eyeLight.intensity = 0.5;
-
-    const charredMat = new THREE.MeshStandardMaterial({
-      color: 0x141416,
-      roughness: 0.95,
-      metalness: 0.1
-    });
-
-    this.group.traverse((c) => {
-      if (c.isMesh) {
-        c.material = charredMat;
-      }
-    });
-
-    this.particles.emitExplosion(this.position, 4.0);
-    this.sound.play('boss-explode', { volume: 1.0 });
+    // Giant catastrophic detonation
+    this.particles.emitExplosion(this.position, 3.8);
+    this.particles.emitImpactCrater(this.position, 3.2);
+    this.sound.play('boss-explode', { volume: 1.3 });
   }
 }

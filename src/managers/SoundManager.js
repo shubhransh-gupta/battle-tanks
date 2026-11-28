@@ -187,7 +187,72 @@ export class SoundManager {
       gain.connect(this.masterGain);
 
       let vol = options.volume || 0.4;
-      if (name.includes('shoot')) {
+      if (name.includes('transform')) {
+        // Futuristic transformer morphing: servo sweep + hydraulic hiss + mechanical lock
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, t);
+        osc.frequency.exponentialRampToValueAtTime(580, t + 0.35);
+        osc.frequency.exponentialRampToValueAtTime(220, t + 0.55);
+        gain.gain.setValueAtTime(vol * 0.85, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.58);
+        osc.start(t);
+        osc.stop(t + 0.6);
+
+        // Secondary hydraulic steam hiss
+        const bufferSize = Math.floor(this.ctx.sampleRate * 0.4);
+        const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const out = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) out[i] = Math.random() * 2 - 1;
+        const hissSource = this.ctx.createBufferSource();
+        hissSource.buffer = noiseBuffer;
+        const hissFilter = this.ctx.createBiquadFilter();
+        hissFilter.type = 'bandpass';
+        hissFilter.frequency.setValueAtTime(1800, t);
+        hissFilter.Q.value = 3.0;
+        const hissGain = this.ctx.createGain();
+        hissGain.gain.setValueAtTime(vol * 0.6, t);
+        hissGain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+        hissSource.connect(hissFilter);
+        hissFilter.connect(hissGain);
+        hissGain.connect(this.masterGain);
+        hissSource.start(t);
+        hissSource.stop(t + 0.42);
+      } else if (name.includes('mech-stomp')) {
+        // Heavy sub-bass seismic footstep punch
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(110, t);
+        osc.frequency.exponentialRampToValueAtTime(38, t + 0.22);
+        gain.gain.setValueAtTime(vol * 0.95, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+        osc.start(t);
+        osc.stop(t + 0.26);
+      } else if (name.includes('missile-launch')) {
+        // Rocket thruster ignition
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(320, t);
+        osc.frequency.exponentialRampToValueAtTime(950, t + 0.35);
+        gain.gain.setValueAtTime(vol * 0.7, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+        osc.start(t);
+        osc.stop(t + 0.4);
+      } else if (name.includes('shell-ping')) {
+        // Metallic brass casing clink
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(2450, t);
+        gain.gain.setValueAtTime(vol * 0.45, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+        osc.start(t);
+        osc.stop(t + 0.14);
+      } else if (name.includes('plasma') || name.includes('buster')) {
+        // High-energy cybernetic plasma bolt
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(640, t);
+        osc.frequency.exponentialRampToValueAtTime(120, t + 0.14);
+        gain.gain.setValueAtTime(vol * 0.75, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        osc.start(t);
+        osc.stop(t + 0.18);
+      } else if (name.includes('shoot')) {
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(280, t);
         osc.frequency.exponentialRampToValueAtTime(40, t + 0.12);
