@@ -342,7 +342,7 @@ export class HUD {
     this.minimapCtx = this.minimapCanvas.getContext('2d');
   }
 
-  updateMinimap(player, enemies, boss, collectibles) {
+  updateMinimap(player, enemies, boss, collectibles, arena) {
     const ctx = this.minimapCtx;
     const w = this.minimapCanvas.width;
     const h = this.minimapCanvas.height;
@@ -351,14 +351,21 @@ export class HUD {
 
     ctx.clearRect(0, 0, w, h);
 
-    // Dark Radar disc
-    ctx.fillStyle = 'rgba(12, 16, 24, 0.88)';
-    ctx.beginPath();
-    ctx.arc(cx, cy, cx - 2, 0, Math.PI * 2);
-    ctx.fill();
+    const scale = (cx - 6) / 225;
 
-    // Radar concentric grid rings
-    ctx.strokeStyle = 'rgba(56, 219, 255, 0.25)';
+    // 1. Topographic Terrain & River/Bridge Layer
+    if (arena && typeof arena.drawMinimapTopology === 'function') {
+      arena.drawMinimapTopology(ctx, cx, cy, scale);
+    } else {
+      // Dark Radar disc fallback
+      ctx.fillStyle = 'rgba(12, 16, 24, 0.88)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, cx - 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. Radar concentric grid rings
+    ctx.strokeStyle = 'rgba(56, 219, 255, 0.22)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(cx, cy, (cx - 2) * 0.33, 0, Math.PI * 2);
@@ -381,8 +388,6 @@ export class HUD {
     ctx.moveTo(cx, cy);
     ctx.lineTo(cx + Math.cos(sweepAngle) * (cx - 2), cy + Math.sin(sweepAngle) * (cy - 2));
     ctx.stroke();
-
-    const scale = (cx - 10) / 85;
 
     // 1. Collectibles (Green pings)
     if (collectibles && collectibles.items) {

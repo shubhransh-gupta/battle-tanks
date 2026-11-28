@@ -9,13 +9,13 @@ export class Engine {
     this.width = window.innerWidth;
     this.height = window.innerHeight;
 
-    // 1. Scene
+    // 1. Scene - Natural Valley Atmosphere & Sky
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0e1117);
-    this.scene.fog = new THREE.FogExp2(0x0e1117, 0.0075);
+    this.scene.background = new THREE.Color(0x243946);
+    this.scene.fog = new THREE.FogExp2(0x243946, 0.0032);
 
-    // 2. Camera
-    this.camera = new THREE.PerspectiveCamera(46, this.width / this.height, 0.1, 400);
+    // 2. Camera - Extended View Distance for Expansive Map
+    this.camera = new THREE.PerspectiveCamera(46, this.width / this.height, 0.1, 700);
     this.camera.position.set(0, 22, 22);
     this.cameraTarget = new THREE.Vector3(0, 22, 22);
     this.cameraLookTarget = new THREE.Vector3(0, 0.5, 0);
@@ -57,27 +57,27 @@ export class Engine {
   }
 
   setupLighting() {
-    // Ambient / Hemisphere fill
-    const hemiLight = new THREE.HemisphereLight(0xddeeff, 0x181e28, 1.0);
+    // Ambient / Hemisphere fill - Sky blue & lush grass bounce
+    const hemiLight = new THREE.HemisphereLight(0x9bd2ff, 0x2d4825, 1.25);
     this.scene.add(hemiLight);
 
-    const ambLight = new THREE.AmbientLight(0x222a38, 0.5);
+    const ambLight = new THREE.AmbientLight(0x283b2e, 0.55);
     this.scene.add(ambLight);
 
-    // Main Sun Directional Light with shadows
-    this.sunLight = new THREE.DirectionalLight(0xfffaed, 2.4);
-    this.sunLight.position.set(40, 65, 30);
+    // Main Sun Directional Light with crisp shadows
+    this.sunLight = new THREE.DirectionalLight(0xfff6e6, 2.6);
+    this.sunLight.position.set(45, 75, 35);
     this.sunLight.castShadow = true;
 
-    // Optimized shadow camera frustum
+    // Optimized shadow camera frustum covering wide operational area
     this.sunLight.shadow.mapSize.width = 2048;
     this.sunLight.shadow.mapSize.height = 2048;
     this.sunLight.shadow.camera.near = 10;
-    this.sunLight.shadow.camera.far = 170;
+    this.sunLight.shadow.camera.far = 230;
     this.sunLight.shadow.bias = -0.0004;
     this.sunLight.shadow.normalBias = 0.02;
 
-    const d = 50;
+    const d = 70;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;

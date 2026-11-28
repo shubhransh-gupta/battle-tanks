@@ -71,6 +71,44 @@ export class PropManager {
     });
   }
 
+  addRockBoulder(x, z, hitRadius = 1.8) {
+    this.props.push({
+      type: 'boulder',
+      position: new THREE.Vector3(x, 0, z),
+      hitRadius: hitRadius,
+      alive: true,
+      indestructible: true
+    });
+  }
+
+  addTreeObstacle(x, z, hitRadius = 0.9) {
+    this.props.push({
+      type: 'tree',
+      position: new THREE.Vector3(x, 0, z),
+      hitRadius: hitRadius,
+      alive: true,
+      indestructible: true
+    });
+  }
+
+  resolveTankCollision(pos, tankRadius = 2.0) {
+    for (let p of this.props) {
+      if (!p.alive) continue;
+      // Barrels are pushable/explosive, fences destructible; boulders & heavy cover push tank
+      if (p.type === 'boulder' || p.type === 'cover') {
+        const dx = pos.x - p.position.x;
+        const dz = pos.z - p.position.z;
+        const dist = Math.hypot(dx, dz);
+        const minDist = p.hitRadius + tankRadius;
+        if (dist < minDist && dist > 0.001) {
+          const overlap = minDist - dist;
+          pos.x += (dx / dist) * overlap;
+          pos.z += (dz / dist) * overlap;
+        }
+      }
+    }
+  }
+
   update(dt, targets, onExplode = () => {}) {
     for (let i = this.props.length - 1; i >= 0; i--) {
       const p = this.props[i];
@@ -133,6 +171,13 @@ export class PropManager {
             this.scene.remove(p.model);
             this.particles.emitExplosion(p.position, 0.8);
           }
+        } else if (p.type === 'boulder' || p.type === 'cover') {
+          // Stone ricochet sparks
+          this.particles.emitSparks(bullet.pos, 12, { r: 0.9, g: 0.8, b: 0.6 }, 0.8);
+          this.sound.play('fodder-hit', { position: bullet.pos, volume: 0.5 });
+        } else if (p.type === 'tree') {
+          // Wood chips / sparks
+          this.particles.emitSparks(bullet.pos, 8, { r: 0.6, g: 0.45, b: 0.25 }, 0.6);
         }
         return true;
       }

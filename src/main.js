@@ -141,10 +141,14 @@ class Game {
     // 3. Build Arena terrain & strategic obstacles
     this.arena = new Arena(this.engine.scene, this.assets, this.props);
 
-    // 4. Spawn initial field collectibles
-    this.collectibles.spawn('tools', 0, 18);
-    this.collectibles.spawn('fuel', -15, -10);
-    this.collectibles.spawn('gear', 18, 5);
+    // 4. Spawn initial field collectibles across tactical sectors
+    this.collectibles.spawn('tools', 0, 24);
+    this.collectibles.spawn('fuel', -35, -20);
+    this.collectibles.spawn('gear', 35, 15);
+    this.collectibles.spawn('tools', -90, -45); // near North Bridge
+    this.collectibles.spawn('fuel', 75, 60);    // near South Bridge
+    this.collectibles.spawn('circuit', -120, 25);
+    this.collectibles.spawn('gear', 110, -25);
 
     // 5. Start RAF loop
     requestAnimationFrame((t) => this.loop(t));
@@ -181,31 +185,34 @@ class Game {
 
     // Boss Wave!
     if (waveNum === 5) {
-      this.boss.spawn(0, -45, Math.PI);
+      this.boss.spawn(0, -110, Math.PI);
       this.engine.addShake(1.4);
       this.hud.showBollywoodCallout('⚠️ WARNING: TITAN MK-IV BOSS DETECTED! ⚠️');
       this.music.speakQuote('boss');
 
       // Escort fodder tanks
-      this.spawnFodder(-18, -38);
-      this.spawnFodder(18, -38);
+      this.spawnFodder(-35, -95);
+      this.spawnFodder(35, -95);
+      this.spawnFodder(-70, -110);
       return;
     }
 
-    // Normal waves: spawn fodder squad
-    const count = Math.min(6, 1 + waveNum);
+    // Normal waves: spawn fodder squad across tactical sectors
+    const count = Math.min(8, 2 + waveNum);
     this.hud.showBollywoodCallout(`WAVE ${waveNum}: COMBAT SQUAD ENGAGED! 🔥`);
 
     const spawnPositions = [
-      { x: 38, z: -42 },
-      { x: -44, z: -36 },
-      { x: 42, z: 32 },
-      { x: -40, z: 38 },
-      { x: 0, z: -55 },
-      { x: 50, z: -10 },
-      { x: -48, z: 10 },
-      { x: 25, z: 45 },
-      { x: -28, z: 48 }
+      { x: 55, z: -55 },
+      { x: -65, z: -45 },
+      { x: 75, z: 45 },
+      { x: -75, z: 60 },
+      { x: 0, z: -95 },
+      { x: 95, z: -20 },
+      { x: -95, z: 20 },
+      { x: 45, z: 95 },
+      { x: -45, z: 105 },
+      { x: 125, z: -60 },
+      { x: -130, z: -70 }
     ];
 
     for (let i = 0; i < count; i++) {
@@ -255,6 +262,25 @@ class Game {
       this.player.group.rotation.y = this.player.yaw;
     } else {
       this.player.update(dt, this.input);
+
+      // Check river / water interaction
+      if (this.arena && this.arena.isPointInRiver(this.player.position.x, this.player.position.z)) {
+        const onBridge = this.arena.isPointOnBridge(this.player.position.x, this.player.position.z);
+        if (!onBridge) {
+          this.player.speed *= 0.82; // wading through river water
+          if (Math.abs(this.player.speed) > 1.2 && Math.random() < 0.35) {
+            this.particles.emitSparks(
+              new THREE.Vector3(this.player.position.x, 0.1, this.player.position.z),
+              4,
+              { r: 0.6, g: 0.85, b: 1.0 },
+              0.5
+            );
+          }
+        }
+      }
+
+      // Resolve obstacle collisions with boulders & heavy props
+      this.props.resolveTankCollision(this.player.position, 2.2);
     }
 
     // 4. Update Fodder Enemies
@@ -263,6 +289,7 @@ class Game {
       if (enemy.alive) {
         activeEnemyCount++;
         enemy.update(dt, this.player);
+        this.props.resolveTankCollision(enemy.position, 2.0);
       }
     }
 
@@ -274,6 +301,7 @@ class Game {
         this.spawnFodder(this.boss.position.x + 14, this.boss.position.z);
         this.hud.showBollywoodCallout('TITAN ENRAGED! DHAMAKA! 💥');
       });
+      this.props.resolveTankCollision(this.boss.position, 4.2);
     }
 
     // 6. Update Bullets & Collisions
@@ -352,7 +380,12 @@ class Game {
     // 9. Update Particles & VFX
     this.particles.update(dt);
 
-    // 10. Wave Progression Check
+    // 10. Update Arena environment (water animation)
+    if (this.arena) {
+      this.arena.update(dt);
+    }
+
+    // 11. Wave Progression Check
     if (this.isRunning && this.waveInProgress && activeEnemyCount === 0 && this.player.alive) {
       if (this.wave < this.maxWaves) {
         this.waveInProgress = false;
@@ -362,10 +395,10 @@ class Game {
       }
     }
 
-    // 11. Update Camera
+    // 12. Update Camera
     this.engine.update(dt, this.player.position, this.input.aimPoint, this.player.yaw);
 
-    // 12. Update HUD & Minimap with live EQ levels
+    // 13. Update HUD & Minimap with live EQ levels & Topographic Radar
     const eqLevels = this.music.getVisualizerLevels();
     this.hud.update(
       this.player,
@@ -381,7 +414,7 @@ class Game {
       eqLevels
     );
 
-    this.hud.updateMinimap(this.player, this.enemies, this.boss, this.collectibles);
+    this.hud.updateMinimap(this.player, this.enemies, this.boss, this.collectibles, this.arena);
   }
 }
 

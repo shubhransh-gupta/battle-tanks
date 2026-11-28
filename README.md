@@ -32,6 +32,15 @@
 - **Flanking AI & Laser Sight**: Enemy scout tanks flank the player, communicate tactical formations, and project bright crimson targeting laser beams to telegraph shots.
 - **Colossal Titan MK-IV Boss Mech**: Final wave encounter featuring a massive obsidian siege mech, rotating command superstructure, glowing crimson spotlight eye, enrage state, and triple-spread mortar barrage.
 
+### 🌲 Expansive Natural Battlefield & River Network
+- **Massive 6x Map Radius (540x540)**: Expansive mountain valley amphitheater surrounded by forested perimeter ridges and natural rolling terrain.
+- **Winding Flowing River**: Dynamic translucent river carving through the battlefield with animated water shaders, pebble banks, and shallow ford crossings.
+- **3 Strategic Military Bridges**: North Rapids Bridge, Central Grand Span, and Delta Outpost Bridge with heavy timber decks and log railings for tactical bridgehead defenses.
+- **Hundreds of Instanced Trees & Foliage**: 280+ evergreen pine firs, 180+ broadleaf oak trees, and 260+ shrubs rendered via Three.js `InstancedMesh` for locked 60 FPS performance.
+- **Natural Granite Rock Boulders**: 140+ low-poly stone boulders scattered across ridges and clearings providing physical bullet cover.
+- **Tactical Outposts & Watchtowers**: 4 wooden observation watchtowers with military spotlights, sandbag bunkers, and supply camps.
+- **Topographic Minimap Radar**: High-contrast tactical radar displaying the winding river ribbon, bridge crossings, and connecting dirt road paths in real time.
+
 ### 💀 Aggressive Phonk Combat Jukebox
 - **High-Octane Drift & Russian Phonk Soundtrack**: Built-in Web Audio Jukebox streaming iconic aggressive battle tracks:
   1. 🔥 **Elley Duhé — Middle of the Night** — Legendary dark action anthem

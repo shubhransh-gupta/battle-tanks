@@ -224,12 +224,12 @@ export class FodderTank {
 
   pickNewPatrolTarget() {
     this.patrolTarget.set(
-      this.position.x + (Math.random() * 2 - 1) * 35,
+      this.position.x + (Math.random() * 2 - 1) * 50,
       0,
-      this.position.z + (Math.random() * 2 - 1) * 35
+      this.position.z + (Math.random() * 2 - 1) * 50
     );
-    this.patrolTarget.x = THREE.MathUtils.clamp(this.patrolTarget.x, -75, 75);
-    this.patrolTarget.z = THREE.MathUtils.clamp(this.patrolTarget.z, -85, 65);
+    this.patrolTarget.x = THREE.MathUtils.clamp(this.patrolTarget.x, -205, 205);
+    this.patrolTarget.z = THREE.MathUtils.clamp(this.patrolTarget.z, -205, 205);
   }
 
   update(dt, player) {
@@ -295,8 +295,8 @@ export class FodderTank {
     this.position.x += forwardX * this.speed * dt;
     this.position.z += forwardZ * this.speed * dt;
 
-    this.position.x = THREE.MathUtils.clamp(this.position.x, -80, 75);
-    this.position.z = THREE.MathUtils.clamp(this.position.z, -88, 68);
+    this.position.x = THREE.MathUtils.clamp(this.position.x, -210, 210);
+    this.position.z = THREE.MathUtils.clamp(this.position.z, -210, 210);
 
     this.group.position.set(this.position.x, 0, this.position.z);
     this.group.rotation.y = this.yaw;

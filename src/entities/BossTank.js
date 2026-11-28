@@ -207,6 +207,13 @@ export class BossTank {
         this.speed = THREE.MathUtils.lerp(this.speed, this.maxSpeed, dt * 2.0);
         this.position.x += forwardX * this.speed * dt;
         this.position.z += forwardZ * this.speed * dt;
+
+        const bossDist = Math.hypot(this.position.x, this.position.z);
+        if (bossDist > 210) {
+          const a = Math.atan2(this.position.z, this.position.x);
+          this.position.x = Math.cos(a) * 210;
+          this.position.z = Math.sin(a) * 210;
+        }
       } else {
         this.speed *= 0.9;
       }
@@ -229,7 +236,7 @@ export class BossTank {
 
       // Firing triple barrage
       this.fireTimer -= dt;
-      if (this.fireTimer <= 0 && distToPlayer < 45) {
+      if (this.fireTimer <= 0 && distToPlayer < 65) {
         this.shoot(player);
       }
     }

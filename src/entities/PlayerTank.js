@@ -357,12 +357,12 @@ export class PlayerTank {
     this.position.x += forwardX * this.speed * dt;
     this.position.z += forwardZ * this.speed * dt;
 
-    // Clamp inside arena boundary ring (radius ~92)
+    // Clamp inside expanded arena boundary ring (radius ~215)
     const distFromCenter = Math.hypot(this.position.x, this.position.z);
-    if (distFromCenter > 92) {
+    if (distFromCenter > 215) {
       const angle = Math.atan2(this.position.z, this.position.x);
-      this.position.x = Math.cos(angle) * 92;
-      this.position.z = Math.sin(angle) * 92;
+      this.position.x = Math.cos(angle) * 215;
+      this.position.z = Math.sin(angle) * 215;
       this.speed *= 0.5;
     }
 
