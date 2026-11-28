@@ -135,7 +135,7 @@ class Game {
 
     // 2. NOW instantiate Player and Boss Tanks with loaded models!
     this.player = new PlayerTank(this.engine.scene, this.assets, this.particles, this.sound, this.bullets);
-    this.player.spawn(0, 0, 0);
+    this.player.spawn(-40, -3.5, 0);
 
     this.boss = new BossTank(this.engine.scene, this.assets, this.particles, this.sound, this.bullets);
 
@@ -173,8 +173,8 @@ class Game {
       this.boss.group.visible = false;
     }
 
-    // Spawn player at origin
-    this.player.spawn(0, 0, 0);
+    // Spawn player on West Highway road facing East towards Central Bridge
+    this.player.spawn(-40, -3.5, 0);
 
     // Start Wave 1
     this.startWave(this.wave);
@@ -262,13 +262,12 @@ class Game {
       this.player.yaw += dt * 0.45;
       this.player.group.rotation.y = this.player.yaw;
     } else {
-      this.player.update(dt, this.input);
-
       // Check river / water interaction
+      let inRiver = false;
       if (this.arena && this.arena.isPointInRiver(this.player.position.x, this.player.position.z)) {
         const onBridge = this.arena.isPointOnBridge(this.player.position.x, this.player.position.z);
         if (!onBridge) {
-          this.player.speed *= 0.82; // wading through river water
+          inRiver = true;
           if (Math.abs(this.player.speed) > 1.2 && Math.random() < 0.35) {
             this.particles.emitSparks(
               new THREE.Vector3(this.player.position.x, 0.1, this.player.position.z),
@@ -279,6 +278,8 @@ class Game {
           }
         }
       }
+
+      this.player.update(dt, this.input, inRiver);
 
       // Resolve obstacle collisions with boulders & heavy props
       this.props.resolveTankCollision(this.player.position, 2.2);

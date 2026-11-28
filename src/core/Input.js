@@ -42,17 +42,46 @@ export class Input {
   bindEvents() {
     // Keyboard
     window.addEventListener('keydown', (e) => {
-      this.keys[e.code] = true;
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      if (e.code) this.keys[e.code] = true;
+      if (e.key) {
+        this.keys[e.key] = true;
+        this.keys[e.key.toLowerCase()] = true;
+      }
+
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) || e.key === ' ') {
         e.preventDefault();
       }
-      if (e.code === 'KeyR' || e.code === 'KeyM' || e.code === 'KeyC' || e.code === 'KeyF' || e.code === 'Escape') {
-        if (this.onKeyAction) this.onKeyAction(e.code);
+      if (e.code === 'KeyR' || e.code === 'KeyM' || e.code === 'KeyC' || e.code === 'KeyF' || e.code === 'Escape' ||
+          e.key === 'r' || e.key === 'R' || e.key === 'm' || e.key === 'M' || e.key === 'c' || e.key === 'C' || e.key === 'f' || e.key === 'F') {
+        if (this.onKeyAction) this.onKeyAction(e.code || e.key);
       }
     });
 
     window.addEventListener('keyup', (e) => {
-      this.keys[e.code] = false;
+      if (e.code) this.keys[e.code] = false;
+      if (e.key) {
+        this.keys[e.key] = false;
+        this.keys[e.key.toLowerCase()] = false;
+      }
+    });
+
+    window.addEventListener('blur', () => {
+      this.keys = {};
+      this.moveX = 0;
+      this.moveY = 0;
+      this.isShooting = false;
+      this.isBoosting = false;
+      this.wantsFire = false;
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.keys = {};
+        this.moveX = 0;
+        this.moveY = 0;
+        this.isShooting = false;
+        this.isBoosting = false;
+      }
     });
 
     // Mouse movement
@@ -64,8 +93,9 @@ export class Input {
 
     // Mouse clicks
     window.addEventListener('mousedown', (e) => {
-      if (e.target.closest('#hud-overlay') && !e.target.closest('#hud-canvas-proxy')) {
-        return; // Don't shoot when clicking UI buttons
+      // Don't shoot if clicking UI controls, dropdowns, or modals
+      if (e.target.closest('button, select, input, a, .hud-modal-card')) {
+        return;
       }
       if (e.button === 0) {
         this.isShooting = true;
@@ -82,15 +112,15 @@ export class Input {
 
     window.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // Touch events for mobile
-    this.canvas.addEventListener('touchstart', (e) => this.handleTouchStart(e), { passive: false });
-    this.canvas.addEventListener('touchmove', (e) => this.handleTouchMove(e), { passive: false });
-    this.canvas.addEventListener('touchend', (e) => this.handleTouchEnd(e), { passive: false });
-    this.canvas.addEventListener('touchcancel', (e) => this.handleTouchEnd(e), { passive: false });
+    // Touch events for mobile (listening on window to capture gestures regardless of overlay nesting)
+    window.addEventListener('touchstart', (e) => this.handleTouchStart(e), { passive: false });
+    window.addEventListener('touchmove', (e) => this.handleTouchMove(e), { passive: false });
+    window.addEventListener('touchend', (e) => this.handleTouchEnd(e), { passive: false });
+    window.addEventListener('touchcancel', (e) => this.handleTouchEnd(e), { passive: false });
   }
 
   handleTouchStart(e) {
-    e.preventDefault();
+    if (e.target.closest('button, select, input, a, .hud-modal-card')) return;
     const w = window.innerWidth;
     for (let i = 0; i < e.changedTouches.length; i++) {
       const touch = e.changedTouches[i];
@@ -158,13 +188,18 @@ export class Input {
   }
 
   update(playerPos) {
-    // 1. Keyboard movement
+    // 1. Keyboard movement - support both code (KeyW) and key ('w', 'W')
     let kx = 0;
     let ky = 0;
-    if (this.keys['KeyW'] || this.keys['ArrowUp']) ky += 1;
-    if (this.keys['KeyS'] || this.keys['ArrowDown']) ky -= 1;
-    if (this.keys['KeyA'] || this.keys['ArrowLeft']) kx -= 1;
-    if (this.keys['KeyD'] || this.keys['ArrowRight']) kx += 1;
+    const isW = !!(this.keys['KeyW'] || this.keys['ArrowUp'] || this.keys['w'] || this.keys['W']);
+    const isS = !!(this.keys['KeyS'] || this.keys['ArrowDown'] || this.keys['s'] || this.keys['S']);
+    const isA = !!(this.keys['KeyA'] || this.keys['ArrowLeft'] || this.keys['a'] || this.keys['A']);
+    const isD = !!(this.keys['KeyD'] || this.keys['ArrowRight'] || this.keys['d'] || this.keys['D']);
+
+    if (isW) ky += 1;
+    if (isS) ky -= 1;
+    if (isA) kx -= 1;
+    if (isD) kx += 1;
 
     // 2. Touch joystick movement
     let tx = 0;
@@ -186,10 +221,17 @@ export class Input {
     this.moveY = ky !== 0 ? ky : ty;
 
     // Boost
-    this.isBoosting = !!(this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.keys['KeyE']);
+    this.isBoosting = !!(
+      this.keys['ShiftLeft'] ||
+      this.keys['ShiftRight'] ||
+      this.keys['KeyE'] ||
+      this.keys['e'] ||
+      this.keys['E'] ||
+      this.keys['Shift']
+    );
 
     // Shoot
-    if (this.keys['Space']) {
+    if (this.keys['Space'] || this.keys[' ']) {
       this.isShooting = true;
       this.wantsFire = true;
     }

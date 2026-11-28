@@ -40,11 +40,11 @@ export class PlayerTank {
     this.velocity = new THREE.Vector3(0, 0, 0);
     this.yaw = 0; // hull rotation
     this.speed = 0;
-    this.maxForwardSpeed = 16.5;
-    this.maxReverseSpeed = 9.0;
-    this.accel = 34.0;
+    this.maxForwardSpeed = 18.0;
+    this.maxReverseSpeed = 10.0;
+    this.accel = 42.0;
     this.friction = 0.94;
-    this.turnSpeed = 3.4;
+    this.turnSpeed = 3.8;
 
     // Suspension tilt
     this.pitch = 0;
@@ -293,7 +293,7 @@ export class PlayerTank {
     });
   }
 
-  update(dt, input) {
+  update(dt, input, inWater = false) {
     // 0. Update Shield Visuals
     if (this.shieldTimer > 0) {
       this.shieldTimer -= dt;
@@ -332,13 +332,14 @@ export class PlayerTank {
     }
 
     // 2. Throttle & Steering
-    const topSpeed = this.isBoosting ? this.maxForwardSpeed * 1.5 : this.maxForwardSpeed;
-    const accelRate = this.isBoosting ? this.accel * 1.6 : this.accel;
+    const waterDamp = inWater ? 0.72 : 1.0;
+    const topSpeed = (this.isBoosting ? this.maxForwardSpeed * 1.5 : this.maxForwardSpeed) * waterDamp;
+    const accelRate = (this.isBoosting ? this.accel * 1.6 : this.accel) * (inWater ? 0.85 : 1.0);
 
     if (input.moveY > 0) {
       this.speed = Math.min(topSpeed, this.speed + accelRate * dt * input.moveY);
     } else if (input.moveY < 0) {
-      this.speed = Math.max(-this.maxReverseSpeed, this.speed + accelRate * dt * input.moveY);
+      this.speed = Math.max(-this.maxReverseSpeed * waterDamp, this.speed + accelRate * dt * input.moveY);
     } else {
       this.speed *= Math.pow(this.friction, dt * 60);
       if (Math.abs(this.speed) < 0.05) this.speed = 0;
@@ -378,7 +379,7 @@ export class PlayerTank {
     this.group.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
 
     // 5. Track Marks & Exhaust VFX
-    if (Math.abs(this.speed) > 1.2) {
+    if (Math.abs(this.speed) > 1.2 || (input.moveX !== 0 && Math.abs(this.speed) < 0.5)) {
       this.trackMarkTimer += dt;
       if (this.trackMarkTimer > 0.08) {
         this.trackMarkTimer = 0;
@@ -393,9 +394,9 @@ export class PlayerTank {
 
     // Engine sound
     this.engineSoundTimer += dt;
-    if (this.engineSoundTimer > 0.3) {
+    if (this.engineSoundTimer > 0.28) {
       this.engineSoundTimer = 0;
-      if (Math.abs(this.speed) > 0.5) {
+      if (Math.abs(this.speed) > 0.5 || input.moveX !== 0) {
         this.sound.play('player-move', { volume: 0.18 + Math.abs(this.speed) * 0.015, pitchVar: 0.05 });
       }
     }

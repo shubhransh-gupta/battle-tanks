@@ -267,10 +267,48 @@ export class HUD {
       });
     }
 
-    // Button event bindings
-    document.getElementById('btn-start-game').addEventListener('click', () => {
-      this.elements.modalStart.style.display = 'none';
-      if (this.onStart) this.onStart();
+    // Button event bindings & Start trigger
+    const triggerStart = () => {
+      if (this.elements.modalStart && this.elements.modalStart.style.display !== 'none') {
+        this.elements.modalStart.style.display = 'none';
+        if (this.onStart) this.onStart();
+        window.focus();
+      }
+    };
+
+    document.getElementById('btn-start-game').addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerStart();
+    });
+
+    if (this.elements.modalStart) {
+      this.elements.modalStart.addEventListener('click', (e) => {
+        if (!e.target.closest('button, select, a, input')) {
+          triggerStart();
+        }
+      });
+    }
+
+    // Keyboard trigger to start combat or restart instantly on keypress
+    window.addEventListener('keydown', (e) => {
+      if (this.elements.modalStart && this.elements.modalStart.style.display !== 'none') {
+        if (['Space', 'Enter', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) ||
+            [' ', 'Enter', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'].includes(e.key)) {
+          triggerStart();
+        }
+      }
+      if (this.elements.modalGameOver && this.elements.modalGameOver.style.display !== 'none') {
+        if (e.code === 'KeyR' || e.key === 'r' || e.key === 'R' || e.code === 'Space' || e.code === 'Enter') {
+          this.elements.modalGameOver.style.display = 'none';
+          if (this.onRestart) this.onRestart();
+        }
+      }
+      if (this.elements.modalVictory && this.elements.modalVictory.style.display !== 'none') {
+        if (e.code === 'KeyR' || e.key === 'r' || e.key === 'R' || e.code === 'Space' || e.code === 'Enter') {
+          this.elements.modalVictory.style.display = 'none';
+          if (this.onRestart) this.onRestart();
+        }
+      }
     });
 
     document.getElementById('btn-restart-game').addEventListener('click', () => {
