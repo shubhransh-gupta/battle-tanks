@@ -228,33 +228,34 @@ export class Arena {
       const tangent = this.riverCurve.getTangent(t);
       const normal = new THREE.Vector2(-tangent.y, tangent.x).normalize();
 
-      // River Water Coordinates (y = 0.06 to be clearly visible above ground)
+      // River Water Coordinates (y = 0.12 to be clearly visible above ground)
       const wlx = pt.x + normal.x * halfWidth;
       const wlz = pt.y + normal.y * halfWidth;
       const wrx = pt.x - normal.x * halfWidth;
       const wrz = pt.y - normal.y * halfWidth;
 
-      waterPositions.push(wlx, 0.06, wlz);
-      waterPositions.push(wrx, 0.06, wrz);
+      waterPositions.push(wlx, 0.12, wlz);
+      waterPositions.push(wrx, 0.12, wrz);
       uvs.push(0, t * 16);
       uvs.push(1, t * 16);
 
-      // Sandy/Pebble Shoreline Banks (y = 0.02)
+      // Sandy/Pebble Shoreline Banks (y = 0.08)
       const blx = pt.x + normal.x * bankWidth;
       const blz = pt.y + normal.y * bankWidth;
       const brx = pt.x - normal.x * bankWidth;
       const brz = pt.y - normal.y * bankWidth;
 
-      bankPositions.push(blx, 0.02, blz);
-      bankPositions.push(brx, 0.02, brz);
+      bankPositions.push(blx, 0.08, blz);
+      bankPositions.push(brx, 0.08, brz);
 
       if (i < segments) {
         const base = i * 2;
-        waterIndices.push(base, base + 1, base + 2);
-        waterIndices.push(base + 1, base + 3, base + 2);
+        // Correct counter-clockwise winding so normals point UP (+Y) towards sky
+        waterIndices.push(base, base + 2, base + 1);
+        waterIndices.push(base + 1, base + 2, base + 3);
 
-        bankIndices.push(base, base + 1, base + 2);
-        bankIndices.push(base + 1, base + 3, base + 2);
+        bankIndices.push(base, base + 2, base + 1);
+        bankIndices.push(base + 1, base + 2, base + 3);
       }
     }
 
@@ -266,6 +267,7 @@ export class Arena {
       color: 0x4d4c38, // Sandy loam & damp river pebbles
       roughness: 0.95,
       metalness: 0.05,
+      side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1
@@ -291,8 +293,8 @@ export class Arena {
     wCtx.fillRect(0, 0, 512, 512);
 
     // Flowing wave ripples
-    wCtx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-    wCtx.lineWidth = 4;
+    wCtx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+    wCtx.lineWidth = 5;
     for (let i = 0; i < 40; i++) {
       const y = (i / 40) * 512;
       wCtx.beginPath();
@@ -302,8 +304,8 @@ export class Arena {
     }
 
     // Sparkling foam dots
-    wCtx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-    for (let i = 0; i < 120; i++) {
+    wCtx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    for (let i = 0; i < 140; i++) {
       wCtx.beginPath();
       wCtx.arc(Math.random() * 512, Math.random() * 512, Math.random() * 3 + 1, 0, Math.PI * 2);
       wCtx.fill();
@@ -315,12 +317,13 @@ export class Arena {
     this.waterTexture.repeat.set(2, 10);
 
     const waterMat = new THREE.MeshStandardMaterial({
-      color: 0x2cd5f5, // Glowing vibrant turquoise
+      color: 0x22c5e5, // Glowing vibrant turquoise
       map: this.waterTexture,
       roughness: 0.08,
       metalness: 0.35,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2
@@ -503,6 +506,7 @@ export class Arena {
       map: roadTex,
       roughness: 0.95,
       metalness: 0.05,
+      side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1
@@ -529,16 +533,17 @@ export class Arena {
         const rx = pt.x - normal.x * (roadWidth / 2);
         const rz = pt.y - normal.y * (roadWidth / 2);
 
-        // Sit at y = 0.03 clearly on top of ground plane (y = -0.04)
-        positions.push(lx, 0.03, lz);
-        positions.push(rx, 0.03, rz);
+        // Sit at y = 0.05 clearly on top of ground plane (y = -0.04)
+        positions.push(lx, 0.05, lz);
+        positions.push(rx, 0.05, rz);
         uvs.push(0, t * 14);
         uvs.push(1, t * 14);
 
         if (i < steps) {
           const base = i * 2;
-          indices.push(base, base + 1, base + 2);
-          indices.push(base + 1, base + 3, base + 2);
+          // Counter-clockwise winding for upward (+Y) normals
+          indices.push(base, base + 2, base + 1);
+          indices.push(base + 1, base + 2, base + 3);
         }
       }
 
