@@ -1,6 +1,7 @@
 /**
  * main.js - Main Game Controller & Wave Combat Loop for Better Tanks (Dhamaka Edition)
  */
+import * as THREE from 'three';
 import { Engine } from './core/Engine.js';
 import { Input } from './core/Input.js';
 import { AssetManager } from './managers/AssetManager.js';
