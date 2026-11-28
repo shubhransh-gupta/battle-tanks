@@ -36,31 +36,31 @@ export class Arena {
     this.riverCurve = new THREE.SplineCurve(this.riverPoints);
     this.riverWidth = 24;
 
-    // 3 Strategic Bridges crossing the river
+    // 3 Strategic Bridges crossing the river bank-to-bank
     this.bridges = [
       {
         id: 'north-bridge',
         name: 'NORTH RAPIDS BRIDGE',
         pos: new THREE.Vector3(-105, 0.45, -60),
-        angle: 0.88,
-        length: 32,
-        width: 10.5
+        angle: -0.62,
+        length: 36,
+        width: 11.5
       },
       {
         id: 'central-bridge',
         name: 'CENTRAL GRAND SPAN',
         pos: new THREE.Vector3(-12, 0.5, -2),
-        angle: 0.92,
-        length: 34,
-        width: 12.5
+        angle: -0.51,
+        length: 38,
+        width: 13.5
       },
       {
         id: 'south-bridge',
         name: 'DELTA OUTPOST BRIDGE',
         pos: new THREE.Vector3(85, 0.45, 65),
-        angle: 0.94,
-        length: 32,
-        width: 10.5
+        angle: -0.69,
+        length: 36,
+        width: 11.5
       }
     ];
 
@@ -848,12 +848,12 @@ export class Arena {
     }
 
     const bridgeFences = [
-      { x: -120, z: -62, rot: 0.88 },
-      { x: -88, z: -45, rot: 0.88 },
-      { x: -28, z: -8, rot: 0.92 },
-      { x: 6, z: 12, rot: 0.92 },
-      { x: 72, z: 55, rot: 0.94 },
-      { x: 100, z: 78, rot: 0.94 }
+      { x: -115, z: -76, rot: -0.62 },
+      { x: -95, z: -44, rot: -0.62 },
+      { x: -24, z: -18, rot: -0.51 },
+      { x: 0, z: 14, rot: -0.51 },
+      { x: 74, z: 49, rot: -0.69 },
+      { x: 96, z: 81, rot: -0.69 }
     ];
 
     for (let bf of bridgeFences) {
