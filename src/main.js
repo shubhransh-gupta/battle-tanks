@@ -14,6 +14,7 @@ import { PlayerTank } from './entities/PlayerTank.js';
 import { FodderTank } from './entities/FodderTank.js';
 import { GoliathTank } from './entities/GoliathTank.js';
 import { BossTank } from './entities/BossTank.js';
+import { TransformerEnemy } from './entities/TransformerEnemy.js';
 import { PropManager } from './entities/Prop.js';
 import { CollectibleManager } from './entities/Collectible.js';
 import { HUD } from './ui/HUD.js';
@@ -38,6 +39,7 @@ class Game {
     this.player = null;
     this.enemies = [];
     this.goliaths = [];
+    this.transformers = [];
     this.boss = null;
 
     // 3. UI
@@ -47,6 +49,7 @@ class Game {
     this.isRunning = false;
     this.wave = 1;
     this.maxWaves = 5;
+    this.wantedLevel = 1;
     this.score = 0;
     this.kills = 0;
     this.waveInProgress = false;
@@ -94,7 +97,17 @@ class Game {
     };
 
     this.hud.onToggleCamera = () => {
-      return this.engine.toggleCameraMode();
+      const m = this.engine.toggleCameraMode();
+      this.syncCameraView(m);
+      return m;
+    };
+
+    this.hud.onToggleCockpit = () => {
+      const next = (this.engine.cameraMode === 'interior') ? 'inspect'
+        : (this.engine.cameraMode === 'inspect' ? 'action' : 'interior');
+      this.engine.setCameraMode(next);
+      this.syncCameraView(next);
+      return next;
     };
 
     this.hud.onToggleTransform = () => {
@@ -137,7 +150,21 @@ class Game {
         }
         this.hud.showBollywoodCallout(`SONG: ${track.title}`);
       } else if (code === 'KeyC') {
-        this.engine.toggleCameraMode();
+        const m = this.engine.toggleCameraMode();
+        this.syncCameraView(m);
+      } else if (code === 'KeyV' || code === 'v' || code === 'V') {
+        if (this.hud.onToggleCockpit) this.hud.onToggleCockpit();
+      } else if (code === 'KeyE' || code === 'e' || code === 'E') {
+        if (this.engine.cameraMode !== 'inspect') {
+          this.engine.setCameraMode('inspect');
+        } else {
+          this.engine.inspectStationIndex = (this.engine.inspectStationIndex + 1) % 5;
+        }
+        this.syncCameraView('inspect');
+      } else if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(code)) {
+        this.engine.inspectStationIndex = parseInt(code.replace('Digit', ''), 10) - 1;
+        this.engine.setCameraMode('inspect');
+        this.syncCameraView('inspect');
       } else if (code === 'KeyF') {
         if (!document.fullscreenElement) {
           document.documentElement.requestFullscreen().catch(() => {});
@@ -186,11 +213,17 @@ class Game {
     }
     this.enemies = [];
 
-    // Clear active goliaths
+    // Clear active goliaths & transformers
     for (let g of this.goliaths) {
       this.engine.scene.remove(g.group);
     }
     this.goliaths = [];
+
+    for (let tr of this.transformers) {
+      this.engine.scene.remove(tr.group);
+    }
+    this.transformers = [];
+    this.wantedLevel = 1;
 
     // Clear boss if alive
     if (this.boss) {
@@ -215,34 +248,46 @@ class Game {
     }
     this.goliaths = [];
 
-    // Boss Wave! (Wave 5)
+    // Boss Wave! (Wave 5 -> MEGATRON + TITAN MK-IV)
     if (waveNum === 5) {
+      this.wantedLevel = 5;
       this.boss.spawn(0, -110, Math.PI);
+      this.spawnTransformer('megatron', 28, -95);
       this.engine.addShake(1.6);
-      this.hud.showBollywoodCallout('⚠️ WARNING: TITAN MK-IV DREADNOUGHT INCOMING! ⚠️');
+      this.hud.showBollywoodCallout('⚠️ 5★ WANTED: MEGATRON & TITAN MK-IV INCOMING! ⚠️');
       this.music.speakQuote('boss');
 
-      // Escort goliath & fodder tanks
-      this.spawnGoliath(0, -75);
+      this.spawnGoliath(-24, -85);
       this.spawnFodder(-35, -95);
       this.spawnFodder(35, -95);
       return;
     }
 
-    // Wave 2: 1 Goliath Behemoth Mini-Boss + 4 Scouts
-    if (waveNum === 2) {
-      this.hud.showBollywoodCallout('WAVE 02: GOLIATH BEHEMOTH DETECTED! 💀');
-      this.spawnGoliath(0, -75);
+    if (waveNum === 1) {
+      this.wantedLevel = 2;
+      this.hud.showBollywoodCallout('VICE COAST OPEN WORLD · BUMBLEBEE SPOTTED! 🤖');
+      this.spawnTransformer('bumblebee', 24, -18);
     }
-    // Wave 3: 2 Goliath Behemoths guarding bridges + 5 Scouts
+    // Wave 2: 1 Goliath Behemoth + Bumblebee interceptor
+    else if (waveNum === 2) {
+      this.wantedLevel = 3;
+      this.hud.showBollywoodCallout('WAVE 02: GOLIATH & BUMBLEBEE INTERCEPT! 💀');
+      this.spawnGoliath(0, -75);
+      this.spawnTransformer('bumblebee', 48, 22);
+    }
+    // Wave 3: Optimus Prime + 2 Goliath Behemoths
     else if (waveNum === 3) {
-      this.hud.showBollywoodCallout('WAVE 03: TWIN GOLIATH SIEGE SQUAD! ⚠️');
+      this.wantedLevel = 4;
+      this.hud.showBollywoodCallout('⚠️ 4★ WANTED: OPTIMUS PRIME DEPLOYED! 🤖');
+      this.spawnTransformer('optimus', 40, -35);
       this.spawnGoliath(-85, -45);
       this.spawnGoliath(75, 55);
     }
-    // Wave 4: 3 Goliath Behemoths attacking in pincer formation + 6 Scouts
+    // Wave 4: Optimus Prime + 3 Goliath Behemoths
     else if (waveNum === 4) {
-      this.hud.showBollywoodCallout('WAVE 04: HEAVY GOLIATH ARMOR BATTALION! 🔥');
+      this.wantedLevel = 4;
+      this.hud.showBollywoodCallout('WAVE 04: OPTIMUS PRIME & HEAVY ARMOR BATTALION! 🔥');
+      this.spawnTransformer('optimus', 0, -90);
       this.spawnGoliath(-60, -80);
       this.spawnGoliath(60, -80);
       this.spawnGoliath(0, 95);
@@ -272,6 +317,27 @@ class Game {
       const jitterZ = (Math.random() * 2 - 1) * 6;
       this.spawnFodder(sp.x + jitterX, sp.z + jitterZ);
     }
+  }
+
+  syncCameraView(mode) {
+    if (!this.player) return;
+    const isInside = mode === 'interior' || mode === 'inspect';
+    this.player.setInteriorView(isInside);
+    const station = mode === 'inspect' ? this.player.getInspectStation(this.engine.inspectStationIndex) : null;
+    this.hud.updateCameraMode(mode, station);
+  }
+
+  spawnTransformer(kind, x, z) {
+    const tr = new TransformerEnemy(
+      this.engine.scene,
+      this.particles,
+      this.sound,
+      this.bullets,
+      kind
+    );
+    tr.spawn(x, z, Math.random() * Math.PI * 2);
+    this.transformers.push(tr);
+    return tr;
   }
 
   spawnGoliath(x, z) {
@@ -325,26 +391,31 @@ class Game {
       this.player.yaw += dt * 0.45;
       this.player.group.rotation.y = this.player.yaw;
     } else {
-      // Check river / water interaction
-      let inRiver = false;
-      if (this.arena && this.arena.isPointInRiver(this.player.position.x, this.player.position.z)) {
-        const onBridge = this.arena.isPointOnBridge(this.player.position.x, this.player.position.z);
-        if (!onBridge) {
-          inRiver = true;
-          if (Math.abs(this.player.speed) > 1.2 && Math.random() < 0.35) {
-            this.particles.emitSparks(
-              new THREE.Vector3(this.player.position.x, 0.1, this.player.position.z),
-              4,
-              { r: 0.6, g: 0.85, b: 1.0 },
-              0.5
-            );
-          }
-        }
+      // True surface physics (water depth, bridge elevation, sloped ramps, terrain)
+      const surfaceInfo = this.arena
+        ? this.arena.getSurfaceInfo(this.player.position.x, this.player.position.z)
+        : { height: 0, waterDepth: 0, onBridge: false };
+
+      if (surfaceInfo.waterDepth > 0.15 && Math.abs(this.player.speed) > 1.0 && Math.random() < 0.4) {
+        this.particles.emitSparks(
+          new THREE.Vector3(this.player.position.x, -0.05, this.player.position.z),
+          5,
+          { r: 0.65, g: 0.9, b: 1.0 },
+          0.6
+        );
       }
 
-      this.player.update(dt, this.input, inRiver);
+      // 360° Free-look mouse pan when inspecting tank interior details
+      if (this.engine.cameraMode === 'inspect') {
+        this.engine.inspectYaw -= this.input.mouseDeltaX * 0.005;
+        this.engine.inspectPitch = Math.max(-0.85, Math.min(0.85, this.engine.inspectPitch - this.input.mouseDeltaY * 0.005));
+      }
+      this.input.mouseDeltaX = 0;
+      this.input.mouseDeltaY = 0;
 
-      // Resolve obstacle collisions with boulders & heavy props
+      this.player.update(dt, this.input, surfaceInfo);
+
+      // Resolve obstacle collisions with Buildings, Cybertronian Monoliths, Trees, Boulders & Cover
       this.props.resolveTankCollision(this.player.position, 2.2);
     }
 
@@ -354,6 +425,11 @@ class Game {
       if (enemy.alive) {
         activeEnemyCount++;
         enemy.update(dt, this.player);
+        if (this.arena) {
+          const s = this.arena.getSurfaceInfo(enemy.position.x, enemy.position.z);
+          enemy.position.y = THREE.MathUtils.lerp(enemy.position.y, s.height, Math.min(1, dt * 12));
+          enemy.group.position.y = enemy.position.y;
+        }
         this.props.resolveTankCollision(enemy.position, 2.0);
       }
     }
@@ -363,7 +439,24 @@ class Game {
       if (goliath.alive) {
         activeEnemyCount++;
         goliath.update(dt, this.player);
+        if (this.arena) {
+          const s = this.arena.getSurfaceInfo(goliath.position.x, goliath.position.z);
+          goliath.position.y = THREE.MathUtils.lerp(goliath.position.y, s.height, Math.min(1, dt * 12));
+          goliath.group.position.y = goliath.position.y;
+        }
         this.props.resolveTankCollision(goliath.position, 2.8);
+      }
+    }
+
+    // 4c. Update Transformer Adversaries (Bumblebee, Optimus Prime, Megatron)
+    for (let tr of this.transformers) {
+      if (tr.alive) {
+        activeEnemyCount++;
+        const s = this.arena
+          ? this.arena.getSurfaceInfo(tr.position.x, tr.position.z)
+          : { height: 0, waterDepth: 0 };
+        tr.update(dt, this.player, s);
+        this.props.resolveTankCollision(tr.position, tr.hitRadius);
       }
     }
 
@@ -388,8 +481,24 @@ class Game {
     }
 
     // 6. Update Bullets & Collisions
-    const combatTargets = [this.player, ...this.enemies, ...this.goliaths];
+    const combatTargets = [this.player, ...this.enemies, ...this.goliaths, ...this.transformers];
     if (this.boss && this.boss.alive) combatTargets.push(this.boss);
+
+    // Tank-to-Tank & Transformer-to-Tank Physical Separation
+    for (let t of combatTargets) {
+      if (!t.alive || t === this.player) continue;
+      const dx = this.player.position.x - t.position.x;
+      const dz = this.player.position.z - t.position.z;
+      const dist = Math.hypot(dx, dz);
+      const minDist = (this.player.hitRadius || 2.0) + (t.hitRadius || 2.0);
+      if (dist < minDist && dist > 0.001) {
+        const push = (minDist - dist) * 0.5;
+        this.player.position.x += (dx / dist) * push;
+        this.player.position.z += (dz / dist) * push;
+        t.position.x -= (dx / dist) * push;
+        t.position.z -= (dz / dist) * push;
+      }
+    }
 
     this.bullets.update(dt, combatTargets, (bullet, target) => {
       this.engine.addShake(bullet.isPlayer ? 0.35 : 0.6);
@@ -397,13 +506,17 @@ class Game {
       if (!target.alive) {
         if (!target.isPlayer) {
           this.kills++;
-          const pts = target.isBoss ? 3500 : (target.isGoliath ? 1200 : 450);
+          const pts = target.isBoss ? 3500
+            : (target.isTransformer ? target.cfg.score
+            : (target.isGoliath ? 1200 : 450));
           this.score += pts;
 
-          // Bollywood callout on kill!
-          const calloutText = target.isGoliath
-            ? 'GOLIATH BEHEMOTH DESTROYED! 💥'
-            : (this.music.speakQuote('kill') || 'DHAMAKA!');
+          // Bollywood / Transformer callout on kill!
+          const calloutText = target.isTransformer
+            ? `🤖 ${target.name} DEFEATED! +${pts} PTS ⚡`
+            : (target.isGoliath
+              ? 'GOLIATH BEHEMOTH DESTROYED! 💥'
+              : (this.music.speakQuote('kill') || 'DHAMAKA!'));
           this.hud.showBollywoodCallout(calloutText);
 
           // Drop collectibles
@@ -480,8 +593,8 @@ class Game {
       }
     }
 
-    // 12. Update Camera
-    this.engine.update(dt, this.player.position, this.input.aimPoint, this.player.yaw);
+    // 12. Update Camera (supports chase, isometric, interior cockpit & 360° inspect)
+    this.engine.update(dt, this.player.position, this.input.aimPoint, this.player.yaw, this.player);
 
     // 13. Update HUD & Minimap with live EQ levels & Topographic Radar
     const eqLevels = this.music.getVisualizerLevels();
@@ -490,6 +603,7 @@ class Game {
       this.boss,
       {
         wave: this.wave,
+        wantedLevel: this.wantedLevel,
         activeEnemies: activeEnemyCount,
         score: this.score,
         kills: this.kills
@@ -499,7 +613,7 @@ class Game {
       eqLevels
     );
 
-    this.hud.updateMinimap(this.player, this.enemies, this.boss, this.collectibles, this.arena, this.goliaths);
+    this.hud.updateMinimap(this.player, this.enemies, this.boss, this.collectibles, this.arena, this.goliaths, this.transformers);
   }
 }
 

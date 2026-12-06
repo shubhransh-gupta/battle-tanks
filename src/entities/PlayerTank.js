@@ -6,6 +6,7 @@
  *   homing micro-missile salvo, kinetic defense shield (-35% damage), and seismic shockwave stomp!
  */
 import * as THREE from 'three';
+import { TextureFactory } from '../world/TextureFactory.js';
 
 export class PlayerTank {
   constructor(scene, assetManager, particleSystem, soundManager, bulletSystem) {
@@ -159,18 +160,20 @@ export class PlayerTank {
     this.torsoGroup.position.set(0, 0, 0);
 
     const chestGeo = new THREE.BoxGeometry(3.0, 1.1, 2.3);
-    const chest = new THREE.Mesh(chestGeo, mainMat);
-    chest.castShadow = true;
-    chest.receiveShadow = true;
-    this.torsoGroup.add(chest);
+    this.chestMesh = new THREE.Mesh(chestGeo, mainMat);
+    this.chestMesh.castShadow = true;
+    this.chestMesh.receiveShadow = true;
+    this.torsoGroup.add(this.chestMesh);
 
     // Glacis sloped armor front
     const slopeGeo = new THREE.BoxGeometry(1.2, 0.7, 2.26);
-    const slope = new THREE.Mesh(slopeGeo, armorMat);
-    slope.rotation.z = -Math.PI / 6;
-    slope.position.set(1.3, 0.15, 0);
-    slope.castShadow = true;
-    this.torsoGroup.add(slope);
+    this.slopeMesh = new THREE.Mesh(slopeGeo, armorMat);
+    this.slopeMesh.rotation.z = -Math.PI / 6;
+    this.slopeMesh.position.set(1.3, 0.15, 0);
+    this.slopeMesh.castShadow = true;
+    this.torsoGroup.add(this.slopeMesh);
+
+    this.buildTankInterior();
 
     // Cybertronian Glowing Power Core (Chest Reactor)
     const reactorGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.2, 8);
@@ -286,9 +289,9 @@ export class PlayerTank {
     this.turret.position.set(0.1, 1.15, 0);
 
     const turretBaseGeo = new THREE.CylinderGeometry(0.9, 1.0, 0.65, 12);
-    const turretBase = new THREE.Mesh(turretBaseGeo, armorMat);
-    turretBase.castShadow = true;
-    this.turret.add(turretBase);
+    this.turretBaseMesh = new THREE.Mesh(turretBaseGeo, armorMat);
+    this.turretBaseMesh.castShadow = true;
+    this.turret.add(this.turretBaseMesh);
 
     // Right Arm: Heavy Plasma Buster Cannon
     this.rightArm = new THREE.Group();
@@ -358,6 +361,215 @@ export class PlayerTank {
     this.group.add(this.turret);
   }
 
+  /**
+   * Builds a hyper-detailed 3D Tank Crew Compartment (Driver, Gunner Breech, Ammo Rack, MFDs, Engine Bay)
+   * Visible when playing from inside ('interior') or exploring details ('inspect').
+   */
+  buildTankInterior() {
+    this.interiorGroup = new THREE.Group();
+    this.interiorGroup.visible = false;
+
+    const steelTex = TextureFactory.createBrushedMetalTexture('#282e36');
+    const wallMat = new THREE.MeshStandardMaterial({
+      map: steelTex,
+      roughness: 0.55,
+      metalness: 0.72,
+      side: THREE.DoubleSide
+    });
+    const darkSteelMat = new THREE.MeshStandardMaterial({
+      color: 0x16191f,
+      roughness: 0.65,
+      metalness: 0.8
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xd4a437,
+      roughness: 0.25,
+      metalness: 0.9
+    });
+    const rubberMat = new THREE.MeshStandardMaterial({ color: 0x111215, roughness: 0.9 });
+
+    // 1. Floor Grating & Crew Compartment Bulkheads
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.08, 2.1), darkSteelMat);
+    floor.position.set(0, -0.45, 0);
+    this.interiorGroup.add(floor);
+
+    for (let zSide of [-1.02, 1.02]) {
+      const sideWall = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.0, 0.06), wallMat);
+      sideWall.position.set(0, 0.05, zSide);
+      this.interiorGroup.add(sideWall);
+    }
+
+    // Rear Engine Firewall
+    const firewall = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.0, 2.1), wallMat);
+    firewall.position.set(-1.35, 0.05, 0);
+    this.interiorGroup.add(firewall);
+
+    // Turbine Cooling Pipes & Warning Stripes on Firewall
+    for (let pz of [-0.55, 0, 0.55]) {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.85, 8), brassMat);
+      pipe.position.set(-1.26, 0.05, pz);
+      this.interiorGroup.add(pipe);
+    }
+
+    // Front Armored Glacis Frame with Open Vision Slit (looking out into the 3D world!)
+    const lowerDash = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.45, 2.05), darkSteelMat);
+    lowerDash.position.set(1.22, -0.22, 0);
+    this.interiorGroup.add(lowerDash);
+
+    const upperVisor = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.22, 2.05), darkSteelMat);
+    upperVisor.position.set(1.22, 0.46, 0);
+    this.interiorGroup.add(upperVisor);
+
+    // Armored Periscope Window Mullions
+    for (let mz of [-0.65, 0.65]) {
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.08), darkSteelMat);
+      mullion.position.set(1.22, 0.15, mz);
+      this.interiorGroup.add(mullion);
+    }
+
+    // 2. Driver Steering Yoke & Foot Pedals
+    this.steeringYoke = new THREE.Group();
+    this.steeringYoke.position.set(0.95, 0.02, 0.35);
+
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.35, 8), darkSteelMat);
+    col.rotation.z = Math.PI / 3;
+    this.steeringYoke.add(col);
+
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.42), rubberMat);
+    bar.position.set(-0.12, 0.08, 0);
+    this.steeringYoke.add(bar);
+
+    for (let hz of [-0.19, 0.19]) {
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 8), rubberMat);
+      grip.position.set(-0.12, 0.14, hz);
+      this.steeringYoke.add(grip);
+    }
+    this.interiorGroup.add(this.steeringYoke);
+
+    this.throttlePedal = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.08), darkSteelMat);
+    this.throttlePedal.position.set(1.02, -0.35, 0.24);
+    this.interiorGroup.add(this.throttlePedal);
+
+    // 3. Dual Glowing MFD Tactical Screens
+    const mfdFireTex = TextureFactory.createCockpitMFDTexture('FIRE CONTROL // FLIR', '#00f0ff');
+    const mfdEngTex = TextureFactory.createCockpitMFDTexture('TURBINE // ARMOR', '#ffaa00');
+
+    const mfd1 = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.38, 0.28),
+      new THREE.MeshBasicMaterial({ map: mfdFireTex })
+    );
+    mfd1.position.set(1.06, 0.06, -0.25);
+    mfd1.rotation.y = -Math.PI / 2 - 0.18;
+    this.interiorGroup.add(mfd1);
+
+    const mfd2 = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.34, 0.25),
+      new THREE.MeshBasicMaterial({ map: mfdEngTex })
+    );
+    mfd2.position.set(1.06, 0.05, 0.72);
+    mfd2.rotation.y = -Math.PI / 2 + 0.22;
+    this.interiorGroup.add(mfd2);
+
+    // 4. 120mm L/44 Smoothbore Cannon Breech (Recoils when firing!)
+    this.breechGroup = new THREE.Group();
+    this.breechGroup.position.set(0.35, 0.18, -0.45);
+    this.breechOrigX = 0.35;
+
+    const breechBlock = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.32, 0.34), darkSteelMat);
+    this.breechGroup.add(breechBlock);
+
+    const recoilCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.65, 10), brassMat);
+    recoilCyl.rotation.z = Math.PI / 2;
+    recoilCyl.position.set(0.1, 0.18, 0);
+    this.breechGroup.add(recoilCyl);
+
+    this.interiorGroup.add(this.breechGroup);
+
+    // 5. Autoloader Ammo Rack (6 120mm APFSDS Brass/Steel Shells)
+    for (let i = 0; i < 6; i++) {
+      const shell = new THREE.Group();
+      const casing = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.38, 8), brassMat);
+      casing.rotation.z = Math.PI / 2;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.16, 8), darkSteelMat);
+      tip.rotation.z = -Math.PI / 2;
+      tip.position.x = 0.26;
+      shell.add(casing);
+      shell.add(tip);
+
+      shell.position.set(-0.65, -0.22 + Math.floor(i / 3) * 0.15, -0.78 + (i % 3) * 0.14);
+      this.interiorGroup.add(shell);
+    }
+
+    // 6. Red Fire Extinguisher & Radio Phonk Deck
+    const ext = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.055, 0.28, 8),
+      new THREE.MeshStandardMaterial({ color: 0xcc2222, roughness: 0.4 })
+    );
+    ext.position.set(-0.15, -0.26, 0.88);
+    this.interiorGroup.add(ext);
+
+    // Warm Amber Interior Combat Lighting
+    this.interiorLight = new THREE.PointLight(0xff8833, 2.2, 4.5);
+    this.interiorLight.position.set(0.1, 0.4, 0);
+    this.interiorGroup.add(this.interiorLight);
+
+    this.torsoGroup.add(this.interiorGroup);
+  }
+
+  setInteriorView(active) {
+    if (this.interiorGroup) this.interiorGroup.visible = active;
+    if (this.chestMesh) this.chestMesh.visible = !active;
+    if (this.slopeMesh) this.slopeMesh.visible = !active;
+    if (this.turretBaseMesh) this.turretBaseMesh.visible = !active;
+    if (this.shieldMesh && active) this.shieldMesh.visible = false;
+  }
+
+  getCockpitCameraPos() {
+    // Driver/Gunner eye position inside the cockpit looking through the armored front slit
+    const localEye = new THREE.Vector3(0.42, this.torsoGroup.position.y + 0.18, 0.12);
+    return localEye.applyMatrix4(this.group.matrixWorld);
+  }
+
+  getCockpitLookTarget() {
+    const localTarget = new THREE.Vector3(14.0, this.torsoGroup.position.y + 0.08, 0.05);
+    return localTarget.applyMatrix4(this.group.matrixWorld);
+  }
+
+  getInspectStation(index) {
+    const stations = [
+      {
+        name: 'DRIVER STATION & STEERING YOKE',
+        desc: 'Dual-handle digital steering yoke, throttle/brake pedals, and forward armored periscope slit.',
+        localPos: new THREE.Vector3(0.25, 0.22, 0.32)
+      },
+      {
+        name: '120MM L/44 SMOOTHBORE BREECH',
+        desc: 'Hydro-pneumatic recoil breech block with brass casing extractor & thermal bore evacuator.',
+        localPos: new THREE.Vector3(-0.35, 0.24, -0.05)
+      },
+      {
+        name: 'AUTOLOADER AMMO CAROUSEL',
+        desc: 'Armored bulkhead rack housing 120mm APFSDS depleted-uranium sabot rounds & brass casings.',
+        localPos: new THREE.Vector3(0.0, 0.05, -0.15)
+      },
+      {
+        name: 'FIRE CONTROL & FLIR MFDs',
+        desc: 'Dual ruggedized tactical monitors displaying ballistic windage, radar contacts, and turbine RPM.',
+        localPos: new THREE.Vector3(0.32, 0.16, -0.1)
+      },
+      {
+        name: '1500HP GAS TURBINE FIREWALL',
+        desc: 'Armored engine bulkhead with brass hydraulic cooling lines and halon fire suppression.',
+        localPos: new THREE.Vector3(-0.3, 0.14, 0.2)
+      }
+    ];
+    const st = stations[((index % stations.length) + stations.length) % stations.length];
+    const worldPos = st.localPos.clone();
+    worldPos.y += this.torsoGroup.position.y;
+    worldPos.applyMatrix4(this.group.matrixWorld);
+    return { name: st.name, desc: st.desc, camPos: worldPos };
+  }
+
   toggleTransform() {
     this.mode = this.mode === 'tank' ? 'mech' : 'tank';
     this.targetTransform = this.mode === 'mech' ? 1.0 : 0.0;
@@ -401,7 +613,8 @@ export class PlayerTank {
     });
   }
 
-  update(dt, input, inWater = false) {
+  update(dt, input, surfaceInfo = { height: 0, waterDepth: 0, onBridge: false }) {
+    const inWater = surfaceInfo.waterDepth > 0.15;
     // 0. Update Shield Visuals
     if (this.shieldTimer > 0) {
       this.shieldTimer -= dt;
@@ -478,10 +691,10 @@ export class PlayerTank {
       this.boost = Math.min(this.maxBoost, this.boost + this.boostRechargeRate * dt);
     }
 
-    // 3. Throttle & Steering
-    const waterDamp = inWater ? 0.72 : 1.0;
+    // 3. Throttle & Steering (real water drag based on actual waterDepth)
+    const waterDamp = inWater ? Math.max(0.45, 1.0 - surfaceInfo.waterDepth * 0.26) : 1.0;
     const topSpeed = (this.isBoosting ? this.maxForwardSpeed * 1.5 : this.maxForwardSpeed) * waterDamp;
-    const accelRate = (this.isBoosting ? this.accel * 1.6 : this.accel) * (inWater ? 0.85 : 1.0);
+    const accelRate = (this.isBoosting ? this.accel * 1.6 : this.accel) * (inWater ? 0.72 : 1.0);
 
     if (input.moveY > 0) {
       this.speed = Math.min(topSpeed, this.speed + accelRate * dt * input.moveY);
@@ -505,13 +718,24 @@ export class PlayerTank {
     this.position.x += forwardX * this.speed * dt;
     this.position.z += forwardZ * this.speed * dt;
 
-    // Clamp inside expanded arena boundary ring (radius ~215)
+    // Clamp inside expanded open-world boundary ring (radius ~245)
     const distFromCenter = Math.hypot(this.position.x, this.position.z);
-    if (distFromCenter > 215) {
+    if (distFromCenter > 245) {
       const angle = Math.atan2(this.position.z, this.position.x);
-      this.position.x = Math.cos(angle) * 215;
-      this.position.z = Math.sin(angle) * 215;
+      this.position.x = Math.cos(angle) * 245;
+      this.position.z = Math.sin(angle) * 245;
       this.speed *= 0.5;
+    }
+
+    // Real vertical terrain / bridge / riverbed height tracking (no hovering!)
+    this.position.y = THREE.MathUtils.lerp(this.position.y, surfaceInfo.height, Math.min(1, dt * 14));
+
+    // Animate Steering Yoke & Throttle Pedal inside cockpit
+    if (this.steeringYoke) {
+      this.steeringYoke.rotation.x = THREE.MathUtils.lerp(this.steeringYoke.rotation.x, input.moveX * 0.55, dt * 12);
+    }
+    if (this.throttlePedal) {
+      this.throttlePedal.rotation.z = input.moveY > 0 ? -0.35 : 0;
     }
 
     // 5. Walking Animation in Mech Mode
@@ -549,8 +773,8 @@ export class PlayerTank {
       this.chassisRecoil = Math.max(0, this.chassisRecoil - dt * 3.5);
     }
 
-    // Update group transform
-    this.group.position.set(this.position.x, this.jumpHeight, this.position.z);
+    // Update group transform (real ground/water/bridge elevation + jumpHeight)
+    this.group.position.set(this.position.x, this.position.y + this.jumpHeight, this.position.z);
     this.group.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
 
     // 7. Track Marks & Exhaust VFX
@@ -599,11 +823,14 @@ export class PlayerTank {
       }
     }
 
-    // 9. Barrel Recoil
+    // 9. Barrel & Interior Breech Recoil
     if (this.barrelRecoil > 0) {
       this.barrelRecoil = Math.max(0, this.barrelRecoil - dt * 3.5);
       if (this.barrel) {
         this.barrel.position.x = this.barrelOrigPos.x - this.barrelRecoil * 0.35;
+      }
+      if (this.breechGroup) {
+        this.breechGroup.position.x = this.breechOrigX - this.barrelRecoil * 0.38;
       }
     }
 

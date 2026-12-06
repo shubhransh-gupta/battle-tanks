@@ -1,16 +1,14 @@
 /**
- * Arena.js - Expansive Natural Battlefield Environment
+ * Arena.js - Open-World GTA 6 Vice Coast + Cybertronian Battlefield (600x600)
  * Features:
- * - Massive 540x540 natural terrain with lush grass & mountain valley ridges
- * - Fully visible 3D flowing river with animated water shader & pebble shores
- * - 3 Strategic wooden/stone military bridges with approach ramps & railings
- * - Interconnected dirt roadways, tank trails & tactical junctions
- * - Hundreds of instanced pine firs, broadleaf oak trees, bushes & fallen logs (locked 60 FPS)
- * - Natural granite rock boulders & stone formations for tactical bullet cover
- * - Wooden watchtowers, sandbag bunkers, military checkpoints & field supply camps
- * - Topographic minimap radar rendering of rivers, roads & bridges
+ * - Sculpted 3D terrain mesh with real riverbed depression (-2.1m) & rolling coastal hills
+ * - Realistic Vice City Downtown District (paved asphalt avenues, neon skyscrapers, streetlamps, palm trees)
+ * - 3 Elevated Steel/Concrete Highway Bridges with smooth sloped approach ramps (y = 0 -> +1.8m)
+ * - Cybertronian Crash Sector with glowing Energon Crystal Monoliths & Transformer Barricades
+ * - True `getSurfaceInfo(x, z)` physics query so tanks sink in water, climb bridges/ramps, and never hover!
  */
 import * as THREE from 'three';
+import { TextureFactory } from './TextureFactory.js';
 
 export class Arena {
   constructor(scene, assetManager, propManager) {
@@ -18,863 +16,161 @@ export class Arena {
     this.assets = assetManager;
     this.props = propManager;
 
-    this.mapRadius = 220;
-    this.groundSize = 540;
+    this.mapRadius = 250;
+    this.groundSize = 600;
 
-    // Define River Spline Nodes (winding northwest to southeast across the map)
+    // Winding Coastal River / Lake Channel
     this.riverPoints = [
-      new THREE.Vector2(-240, -145),
-      new THREE.Vector2(-170, -110),
-      new THREE.Vector2(-105, -60), // North Bridge Crossing
-      new THREE.Vector2(-45, -20),
-      new THREE.Vector2(-12, -2),   // Central Bridge Crossing
-      new THREE.Vector2(35, 25),
-      new THREE.Vector2(85, 65),    // South Bridge Crossing
-      new THREE.Vector2(150, 120),
-      new THREE.Vector2(240, 185)
+      new THREE.Vector2(-260, -155),
+      new THREE.Vector2(-180, -110),
+      new THREE.Vector2(-105, -60), // North Bridge
+      new THREE.Vector2(-45, -22),
+      new THREE.Vector2(-12, -2),   // Central Grand Bridge
+      new THREE.Vector2(38, 28),
+      new THREE.Vector2(88, 65),    // South Bridge
+      new THREE.Vector2(155, 122),
+      new THREE.Vector2(260, 195)
     ];
     this.riverCurve = new THREE.SplineCurve(this.riverPoints);
-    this.riverWidth = 24;
+    this.riverSamples = [];
+    for (let i = 0; i <= 80; i++) {
+      const pt = this.riverCurve.getPoint(i / 80);
+      this.riverSamples.push({ x: pt.x, z: pt.y });
+    }
+    this.riverWidth = 26;
 
-    // 3 Strategic Bridges crossing the river bank-to-bank
+    // 3 Elevated Bridges with Sloped Ramps
     this.bridges = [
       {
         id: 'north-bridge',
-        name: 'NORTH RAPIDS BRIDGE',
-        pos: new THREE.Vector3(-105, 0.45, -60),
-        angle: -0.62,
-        length: 36,
-        width: 11.5
+        name: 'NORTH VICE OVERPASS',
+        pos: new THREE.Vector3(-105, 1.75, -60),
+        angle: -0.58,
+        length: 44,
+        deckLength: 26,
+        width: 13.0
       },
       {
         id: 'central-bridge',
-        name: 'CENTRAL GRAND SPAN',
-        pos: new THREE.Vector3(-12, 0.5, -2),
+        name: 'GRAND LEONIDA SPAN',
+        pos: new THREE.Vector3(-12, 1.85, -2),
         angle: -0.51,
-        length: 38,
-        width: 13.5
+        length: 48,
+        deckLength: 28,
+        width: 15.0
       },
       {
         id: 'south-bridge',
-        name: 'DELTA OUTPOST BRIDGE',
-        pos: new THREE.Vector3(85, 0.45, 65),
-        angle: -0.69,
-        length: 36,
-        width: 11.5
+        name: 'CYBERTRON CAUSEWAY',
+        pos: new THREE.Vector3(88, 1.75, 65),
+        angle: -0.66,
+        length: 44,
+        deckLength: 26,
+        width: 13.0
       }
     ];
 
-    // Interconnected Roadway Network
+    // Vice City Paved Highway Grid
     this.roadSegments = [
-      // 1. Main East-West Highway: West Camp -> Central Bridge -> East Outpost
+      // Main East-West Boulevard (West Vice Downtown -> Central Bridge -> East Cybertron Sector)
       [
-        new THREE.Vector2(-190, -10),
-        new THREE.Vector2(-120, -6),
-        new THREE.Vector2(-50, -4),
-        new THREE.Vector2(-12, -2), // Central Bridge
-        new THREE.Vector2(40, 2),
-        new THREE.Vector2(110, 12),
-        new THREE.Vector2(185, 25)
+        new THREE.Vector2(-220, -12),
+        new THREE.Vector2(-140, -8),
+        new THREE.Vector2(-60, -4),
+        new THREE.Vector2(-12, -2),
+        new THREE.Vector2(50, 2),
+        new THREE.Vector2(130, 14),
+        new THREE.Vector2(215, 28)
       ],
-      // 2. North Ridge Road: Central Bridge -> North Bridge -> Northern Fortress
+      // Vice Downtown North-South Avenue
+      [
+        new THREE.Vector2(-130, -180),
+        new THREE.Vector2(-135, -90),
+        new THREE.Vector2(-140, -8),
+        new THREE.Vector2(-140, 80),
+        new THREE.Vector2(-125, 175)
+      ],
+      // North Overpass Highway
       [
         new THREE.Vector2(-12, -2),
-        new THREE.Vector2(-55, -30),
-        new THREE.Vector2(-105, -60), // North Bridge
-        new THREE.Vector2(-120, -110),
-        new THREE.Vector2(-70, -150),
-        new THREE.Vector2(0, -160),
-        new THREE.Vector2(70, -140)
+        new THREE.Vector2(-60, -32),
+        new THREE.Vector2(-105, -60),
+        new THREE.Vector2(-135, -90),
+        new THREE.Vector2(-75, -160),
+        new THREE.Vector2(20, -165),
+        new THREE.Vector2(110, -135)
       ],
-      // 3. South Woods Trail: Central Bridge -> South Bridge -> Southern Pines
+      // South Cybertron Causeway
       [
         new THREE.Vector2(-12, -2),
-        new THREE.Vector2(30, 28),
-        new THREE.Vector2(85, 65), // South Bridge
-        new THREE.Vector2(130, 95),
-        new THREE.Vector2(120, 160),
-        new THREE.Vector2(20, 175),
-        new THREE.Vector2(-80, 150)
+        new THREE.Vector2(35, 30),
+        new THREE.Vector2(88, 65),
+        new THREE.Vector2(138, 102),
+        new THREE.Vector2(125, 175),
+        new THREE.Vector2(10, 185),
+        new THREE.Vector2(-125, 175)
       ]
     ];
 
     this.waterTime = 0;
 
-    this.buildTerrain();
-    this.buildPerimeterHills();
-    this.buildRiver();
+    this.buildSculptedTerrain();
+    this.buildWaterSurface();
     this.buildBridges();
-    this.buildRoads();
-    this.buildInstancedForest();
+    this.buildAsphaltRoads();
+    this.buildViceCityDistrict();
+    this.buildCybertronianSector();
+    this.buildInstancedFoliage();
     this.buildInstancedBoulders();
-    this.buildTacticalOutposts();
     this.populateStrategicProps();
   }
 
-  // --- 1. Natural Terrain Ground ---
-  buildTerrain() {
-    // Canvas texture with rich grass tones and organic field variation
-    const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 1024;
-    const ctx = canvas.getContext('2d');
-
-    // Base rich meadow green
-    ctx.fillStyle = '#2c5624';
-    ctx.fillRect(0, 0, 1024, 1024);
-
-    // Subtle natural grass blades & mossy patches
-    for (let i = 0; i < 4000; i++) {
-      const x = Math.random() * 1024;
-      const y = Math.random() * 1024;
-      const r = Math.random() * 18 + 4;
-      const greenTones = ['#274e21', '#32622a', '#3b7132', '#417d37', '#254420', '#305228'];
-      ctx.fillStyle = greenTones[Math.floor(Math.random() * greenTones.length)];
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Earthy loam specks
-    for (let i = 0; i < 1500; i++) {
-      const x = Math.random() * 1024;
-      const y = Math.random() * 1024;
-      ctx.fillStyle = Math.random() < 0.5 ? '#483c2a' : '#3a4a2c';
-      ctx.fillRect(x, y, Math.random() * 3 + 1, Math.random() * 3 + 1);
-    }
-
-    const groundTex = new THREE.CanvasTexture(canvas);
-    groundTex.wrapS = THREE.RepeatWrapping;
-    groundTex.wrapT = THREE.RepeatWrapping;
-    groundTex.repeat.set(16, 16);
-
-    const groundGeo = new THREE.PlaneGeometry(this.groundSize, this.groundSize, 16, 16);
-    groundGeo.rotateX(-Math.PI / 2);
-
-    const groundMat = new THREE.MeshStandardMaterial({
-      map: groundTex,
-      roughness: 0.9,
-      metalness: 0.05
-    });
-
-    this.groundMesh = new THREE.Mesh(groundGeo, groundMat);
-    this.groundMesh.position.y = -0.04; // Sits just below river and roads
-    this.groundMesh.receiveShadow = true;
-    this.scene.add(this.groundMesh);
-
-    // Natural tactical perimeter boundary ring
-    const boundaryGeo = new THREE.RingGeometry(this.mapRadius - 1.5, this.mapRadius + 1.5, 96);
-    boundaryGeo.rotateX(-Math.PI / 2);
-    const boundaryMat = new THREE.MeshBasicMaterial({
-      color: 0x48bb78,
-      opacity: 0.45,
-      transparent: true,
-      side: THREE.DoubleSide
-    });
-    this.boundaryRing = new THREE.Mesh(boundaryGeo, boundaryMat);
-    this.boundaryRing.position.y = 0.06;
-    this.scene.add(this.boundaryRing);
-  }
-
-  // --- 2. Perimeter Mountain Range & Natural Ridge Backdrop ---
-  buildPerimeterHills() {
-    const hillCount = 36;
-    const hillGeo = new THREE.ConeGeometry(34, 30, 7);
-    const hillMat = new THREE.MeshStandardMaterial({
-      color: 0x223d24,
-      roughness: 0.95,
-      metalness: 0.05,
-      flatShading: true
-    });
-
-    const hillsGroup = new THREE.Group();
-    for (let i = 0; i < hillCount; i++) {
-      const angle = (i / hillCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.15;
-      const radius = this.mapRadius + 22 + Math.random() * 25;
-      const x = Math.cos(angle) * radius;
-      const z = Math.sin(angle) * radius;
-      const scaleY = 0.7 + Math.random() * 0.8;
-      const scaleXZ = 0.8 + Math.random() * 0.6;
-
-      const hill = new THREE.Mesh(hillGeo, hillMat);
-      hill.position.set(x, 10 * scaleY - 2, z);
-      hill.scale.set(scaleXZ, scaleY, scaleXZ);
-      hill.rotation.y = Math.random() * Math.PI * 2;
-      hill.castShadow = true;
-      hill.receiveShadow = true;
-      hillsGroup.add(hill);
-    }
-    this.scene.add(hillsGroup);
-  }
-
-  // --- 3. Flowing River System ---
-  buildRiver() {
-    const segments = 120;
-    const halfWidth = this.riverWidth / 2;
-    const bankWidth = halfWidth + 4.5; // Sandy riverbank extension
-
-    const waterGeo = new THREE.BufferGeometry();
-    const bankGeo = new THREE.BufferGeometry();
-
-    const waterPositions = [];
-    const bankPositions = [];
-    const uvs = [];
-    const waterIndices = [];
-    const bankIndices = [];
-
-    for (let i = 0; i <= segments; i++) {
-      const t = i / segments;
-      const pt = this.riverCurve.getPoint(t);
-      const tangent = this.riverCurve.getTangent(t);
-      const normal = new THREE.Vector2(-tangent.y, tangent.x).normalize();
-
-      // River Water Coordinates (y = 0.12 to be clearly visible above ground)
-      const wlx = pt.x + normal.x * halfWidth;
-      const wlz = pt.y + normal.y * halfWidth;
-      const wrx = pt.x - normal.x * halfWidth;
-      const wrz = pt.y - normal.y * halfWidth;
-
-      waterPositions.push(wlx, 0.12, wlz);
-      waterPositions.push(wrx, 0.12, wrz);
-      uvs.push(0, t * 16);
-      uvs.push(1, t * 16);
-
-      // Sandy/Pebble Shoreline Banks (y = 0.08)
-      const blx = pt.x + normal.x * bankWidth;
-      const blz = pt.y + normal.y * bankWidth;
-      const brx = pt.x - normal.x * bankWidth;
-      const brz = pt.y - normal.y * bankWidth;
-
-      bankPositions.push(blx, 0.08, blz);
-      bankPositions.push(brx, 0.08, brz);
-
-      if (i < segments) {
-        const base = i * 2;
-        // Correct counter-clockwise winding so normals point UP (+Y) towards sky
-        waterIndices.push(base, base + 2, base + 1);
-        waterIndices.push(base + 1, base + 2, base + 3);
-
-        bankIndices.push(base, base + 2, base + 1);
-        bankIndices.push(base + 1, base + 2, base + 3);
-      }
-    }
-
-    // 1. Sandy riverbank shorelines
-    bankGeo.setAttribute('position', new THREE.Float32BufferAttribute(bankPositions, 3));
-    bankGeo.setIndex(bankIndices);
-    bankGeo.computeVertexNormals();
-    const bankMat = new THREE.MeshStandardMaterial({
-      color: 0x4d4c38, // Sandy loam & damp river pebbles
-      roughness: 0.95,
-      metalness: 0.05,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1
-    });
-    const riverBanks = new THREE.Mesh(bankGeo, bankMat);
-    riverBanks.receiveShadow = true;
-    this.scene.add(riverBanks);
-
-    // 2. Translucent Animated Flowing Water Surface
-    waterGeo.setAttribute('position', new THREE.Float32BufferAttribute(waterPositions, 3));
-    waterGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    waterGeo.setIndex(waterIndices);
-    waterGeo.computeVertexNormals();
-
-    // Procedural water caustics / wave ripple texture
-    const waterCanvas = document.createElement('canvas');
-    waterCanvas.width = 512;
-    waterCanvas.height = 512;
-    const wCtx = waterCanvas.getContext('2d');
-
-    // Vibrant crystal cyan/azure water
-    wCtx.fillStyle = '#1ba3bd';
-    wCtx.fillRect(0, 0, 512, 512);
-
-    // Flowing wave ripples
-    wCtx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-    wCtx.lineWidth = 5;
-    for (let i = 0; i < 40; i++) {
-      const y = (i / 40) * 512;
-      wCtx.beginPath();
-      wCtx.moveTo(0, y);
-      wCtx.bezierCurveTo(128, y + 15, 384, y - 15, 512, y);
-      wCtx.stroke();
-    }
-
-    // Sparkling foam dots
-    wCtx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-    for (let i = 0; i < 140; i++) {
-      wCtx.beginPath();
-      wCtx.arc(Math.random() * 512, Math.random() * 512, Math.random() * 3 + 1, 0, Math.PI * 2);
-      wCtx.fill();
-    }
-
-    this.waterTexture = new THREE.CanvasTexture(waterCanvas);
-    this.waterTexture.wrapS = THREE.RepeatWrapping;
-    this.waterTexture.wrapT = THREE.RepeatWrapping;
-    this.waterTexture.repeat.set(2, 10);
-
-    const waterMat = new THREE.MeshStandardMaterial({
-      color: 0x22c5e5, // Glowing vibrant turquoise
-      map: this.waterTexture,
-      roughness: 0.08,
-      metalness: 0.35,
-      transparent: true,
-      opacity: 0.92,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2
-    });
-
-    this.waterMesh = new THREE.Mesh(waterGeo, waterMat);
-    this.waterMesh.receiveShadow = true;
-    this.scene.add(this.waterMesh);
-
-    // 3. Riverbank shoreline pebble edges
-    this.buildRiverbanks();
-  }
-
-  buildRiverbanks() {
-    const pebbleGeo = new THREE.DodecahedronGeometry(0.7, 1);
-    const pebbleMat = new THREE.MeshStandardMaterial({
-      color: 0x475549,
-      roughness: 0.9,
-      flatShading: true
-    });
-
-    const pebbleGroup = new THREE.Group();
-    for (let i = 0; i <= 70; i++) {
-      const t = i / 70;
-      const pt = this.riverCurve.getPoint(t);
-      const tangent = this.riverCurve.getTangent(t);
-      const normal = new THREE.Vector2(-tangent.y, tangent.x).normalize();
-
-      for (let side of [-1, 1]) {
-        if (Math.random() < 0.65) {
-          const dist = this.riverWidth / 2 + (Math.random() * 2.5 + 0.5);
-          const px = pt.x + normal.x * dist * side;
-          const pz = pt.y + normal.y * dist * side;
-
-          const stone = new THREE.Mesh(pebbleGeo, pebbleMat);
-          stone.position.set(px, 0.25, pz);
-          const s = 0.6 + Math.random() * 0.9;
-          stone.scale.set(s * 1.3, s * 0.6, s * 1.1);
-          stone.rotation.set(Math.random(), Math.random(), Math.random());
-          pebbleGroup.add(stone);
-        }
-      }
-    }
-    this.scene.add(pebbleGroup);
-  }
-
-  // --- 4. Strategic Military Bridges ---
-  buildBridges() {
-    this.bridgeMeshes = [];
-
-    const plankMat = new THREE.MeshStandardMaterial({
-      color: 0x5a3e26, // Weathered oak timber deck
-      roughness: 0.85,
-      metalness: 0.1
-    });
-
-    const stoneArchMat = new THREE.MeshStandardMaterial({
-      color: 0x4a535c, // Riverbed granite support
-      roughness: 0.9,
-      metalness: 0.15
-    });
-
-    const railMat = new THREE.MeshStandardMaterial({
-      color: 0x3d2b1c, // Heavy log guardrails
-      roughness: 0.9
-    });
-
-    for (let b of this.bridges) {
-      const bridgeGroup = new THREE.Group();
-      bridgeGroup.position.copy(b.pos);
-      bridgeGroup.rotation.y = b.angle;
-
-      // 1. Bridge Deck (Heavy timber planks sitting at y = 0.45)
-      const deckGeo = new THREE.BoxGeometry(b.width, 0.45, b.length);
-      const deck = new THREE.Mesh(deckGeo, plankMat);
-      deck.position.y = 0;
-      deck.castShadow = true;
-      deck.receiveShadow = true;
-      bridgeGroup.add(deck);
-
-      // Plank grooves
-      const plankCount = Math.floor(b.length / 1.2);
-      for (let p = 0; p < plankCount; p++) {
-        const pz = -b.length / 2 + p * 1.2 + 0.6;
-        const lineGeo = new THREE.BoxGeometry(b.width - 0.2, 0.05, 0.12);
-        const line = new THREE.Mesh(lineGeo, railMat);
-        line.position.set(0, 0.23, pz);
-        bridgeGroup.add(line);
-      }
-
-      // 2. Approach Ramps on both ends
-      for (let side of [-1, 1]) {
-        const rampLength = 6.0;
-        const rampGeo = new THREE.BoxGeometry(b.width, 0.35, rampLength);
-        const ramp = new THREE.Mesh(rampGeo, plankMat);
-        ramp.position.set(0, -0.15, (b.length / 2 + rampLength / 2) * side);
-        ramp.rotation.x = 0.07 * -side;
-        ramp.castShadow = true;
-        ramp.receiveShadow = true;
-        bridgeGroup.add(ramp);
-      }
-
-      // 3. Stone Support Pillars Dipping into River
-      for (let pz of [-b.length * 0.35, 0, b.length * 0.35]) {
-        const pillarGeo = new THREE.CylinderGeometry(1.4, 1.8, 4.0, 8);
-        const pillar = new THREE.Mesh(pillarGeo, stoneArchMat);
-        pillar.position.set(0, -1.8, pz);
-        pillar.castShadow = true;
-        bridgeGroup.add(pillar);
-      }
-
-      // 4. Wooden Guardrails
-      for (let side of [-1, 1]) {
-        const rx = (b.width / 2 - 0.3) * side;
-
-        // Long top rail
-        const railBarGeo = new THREE.BoxGeometry(0.3, 0.3, b.length + 8);
-        const railBar = new THREE.Mesh(railBarGeo, railMat);
-        railBar.position.set(rx, 1.05, 0);
-        railBar.castShadow = true;
-        bridgeGroup.add(railBar);
-
-        // Vertical posts
-        const postCount = 9;
-        for (let j = 0; j < postCount; j++) {
-          const pz = -b.length / 2 - 3 + (j / (postCount - 1)) * (b.length + 6);
-          const postGeo = new THREE.BoxGeometry(0.35, 1.3, 0.35);
-          const post = new THREE.Mesh(postGeo, railMat);
-          post.position.set(rx, 0.65, pz);
-          post.castShadow = true;
-          bridgeGroup.add(post);
-        }
-      }
-
-      // 5. Tactical Chevron Striped Entry Markers
-      const markerGeo = new THREE.CylinderGeometry(0.25, 0.25, 2.2, 8);
-      const markerMat = new THREE.MeshBasicMaterial({ color: 0xffaa00 });
-      for (let pz of [-b.length / 2 - 3.5, b.length / 2 + 3.5]) {
-        for (let side of [-1, 1]) {
-          const marker = new THREE.Mesh(markerGeo, markerMat);
-          marker.position.set((b.width / 2) * side, 1.1, pz);
-          bridgeGroup.add(marker);
-        }
-      }
-
-      this.scene.add(bridgeGroup);
-      this.bridgeMeshes.push(bridgeGroup);
-    }
-  }
-
-  // --- 5. Natural Dirt Roadways & Paths ---
-  buildRoads() {
-    // Generate earthy dirt road texture with tire tracks and pebble dust
-    const rCanvas = document.createElement('canvas');
-    rCanvas.width = 512;
-    rCanvas.height = 512;
-    const rCtx = rCanvas.getContext('2d');
-
-    // Warm loam dirt
-    rCtx.fillStyle = '#6b543e';
-    rCtx.fillRect(0, 0, 512, 512);
-
-    // Darker twin tire tracks along length
-    rCtx.fillStyle = '#4e3b2b';
-    rCtx.fillRect(90, 0, 75, 512);
-    rCtx.fillRect(347, 0, 75, 512);
-
-    // Speckled gravel
-    rCtx.fillStyle = '#856e54';
-    for (let i = 0; i < 400; i++) {
-      rCtx.fillRect(Math.random() * 512, Math.random() * 512, Math.random() * 4 + 1, Math.random() * 4 + 1);
-    }
-
-    const roadTex = new THREE.CanvasTexture(rCanvas);
-    roadTex.wrapS = THREE.RepeatWrapping;
-    roadTex.wrapT = THREE.RepeatWrapping;
-    roadTex.repeat.set(1, 12);
-
-    const roadMat = new THREE.MeshStandardMaterial({
-      map: roadTex,
-      roughness: 0.95,
-      metalness: 0.05,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1
-    });
-
-    const roadWidth = 9.5;
-
-    for (let segPoints of this.roadSegments) {
-      const curve = new THREE.SplineCurve(segPoints);
-      const steps = 80;
-      const roadGeo = new THREE.BufferGeometry();
-      const positions = [];
-      const uvs = [];
-      const indices = [];
-
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const pt = curve.getPoint(t);
-        const tangent = curve.getTangent(t);
-        const normal = new THREE.Vector2(-tangent.y, tangent.x).normalize();
-
-        const lx = pt.x + normal.x * (roadWidth / 2);
-        const lz = pt.y + normal.y * (roadWidth / 2);
-        const rx = pt.x - normal.x * (roadWidth / 2);
-        const rz = pt.y - normal.y * (roadWidth / 2);
-
-        // Sit at y = 0.05 clearly on top of ground plane (y = -0.04)
-        positions.push(lx, 0.05, lz);
-        positions.push(rx, 0.05, rz);
-        uvs.push(0, t * 14);
-        uvs.push(1, t * 14);
-
-        if (i < steps) {
-          const base = i * 2;
-          // Counter-clockwise winding for upward (+Y) normals
-          indices.push(base, base + 2, base + 1);
-          indices.push(base + 1, base + 2, base + 3);
-        }
-      }
-
-      roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      roadGeo.setIndex(indices);
-      roadGeo.computeVertexNormals();
-
-      const roadMesh = new THREE.Mesh(roadGeo, roadMat);
-      roadMesh.receiveShadow = true;
-      this.scene.add(roadMesh);
-    }
-  }
-
-  // --- 6. Instanced Forest (Trees & Foliage for 60 FPS) ---
-  buildInstancedForest() {
-    // 1. Pine / Conifer Tree Instanced Geometry
-    const trunkGeo = new THREE.CylinderGeometry(0.35, 0.5, 2.2, 7);
-    trunkGeo.translate(0, 1.1, 0);
-
-    const cone1 = new THREE.ConeGeometry(2.6, 2.8, 7);
-    cone1.translate(0, 3.2, 0);
-
-    const pineTrunkMat = new THREE.MeshStandardMaterial({
-      color: 0x483526,
-      roughness: 0.9
-    });
-    const pineNeedleMat = new THREE.MeshStandardMaterial({
-      color: 0x224920, // Deep evergreen
-      roughness: 0.85,
-      flatShading: true
-    });
-
-    const pineCount = 280;
-    this.pineMesh = new THREE.InstancedMesh(cone1, pineNeedleMat, pineCount);
-    this.pineMesh.castShadow = true;
-    this.pineMesh.receiveShadow = true;
-
-    this.pineTrunkMesh = new THREE.InstancedMesh(trunkGeo, pineTrunkMat, pineCount);
-    this.pineTrunkMesh.castShadow = true;
-
-    // 2. Broadleaf / Oak Tree
-    const oakCrownGeo = new THREE.DodecahedronGeometry(2.6, 1);
-    const oakCrownMat = new THREE.MeshStandardMaterial({
-      color: 0x3d752c, // Fresh leafy canopy
-      roughness: 0.88,
-      flatShading: true
-    });
-    const oakCount = 180;
-    this.oakMesh = new THREE.InstancedMesh(oakCrownGeo, oakCrownMat, oakCount);
-    this.oakMesh.castShadow = true;
-    this.oakMesh.receiveShadow = true;
-
-    // 3. Shrub / Bush Clusters
-    const bushGeo = new THREE.DodecahedronGeometry(1.3, 1);
-    const bushMat = new THREE.MeshStandardMaterial({
-      color: 0x326227,
-      roughness: 0.9,
-      flatShading: true
-    });
-    const bushCount = 260;
-    this.bushMesh = new THREE.InstancedMesh(bushGeo, bushMat, bushCount);
-    this.bushMesh.castShadow = true;
-    this.bushMesh.receiveShadow = true;
-
-    // Matrix helpers
-    const dummy = new THREE.Object3D();
-
-    // Populate Pine Trees across map
-    let pineIdx = 0;
-    while (pineIdx < pineCount) {
-      const angle = Math.random() * Math.PI * 2;
-      const r = 25 + Math.random() * (this.mapRadius - 35);
-      const x = Math.cos(angle) * r;
-      const z = Math.sin(angle) * r;
-
-      if (this.isPointInRiver(x, z, 6) || this.isPointOnRoad(x, z, 7)) continue;
-
-      const scale = 0.75 + Math.random() * 0.7;
-      dummy.position.set(x, 0, z);
-      dummy.scale.set(scale, scale * (0.9 + Math.random() * 0.3), scale);
-      dummy.rotation.y = Math.random() * Math.PI * 2;
-      dummy.updateMatrix();
-
-      this.pineMesh.setMatrixAt(pineIdx, dummy.matrix);
-      this.pineTrunkMesh.setMatrixAt(pineIdx, dummy.matrix);
-
-      if (pineIdx % 2 === 0) {
-        this.props.addTreeObstacle(x, z, 0.85 * scale);
-      }
-      pineIdx++;
-    }
-
-    // Populate Oak Trees in meadow clearings
-    let oakIdx = 0;
-    while (oakIdx < oakCount) {
-      const angle = Math.random() * Math.PI * 2;
-      const r = 18 + Math.random() * (this.mapRadius - 45);
-      const x = Math.cos(angle) * r;
-      const z = Math.sin(angle) * r;
-
-      if (this.isPointInRiver(x, z, 7) || this.isPointOnRoad(x, z, 8)) continue;
-
-      const scale = 0.8 + Math.random() * 0.6;
-      dummy.position.set(x, 2.5 * scale, z);
-      dummy.scale.set(scale * 1.2, scale * 0.9, scale * 1.1);
-      dummy.rotation.set(Math.random() * 0.2, Math.random() * Math.PI * 2, Math.random() * 0.2);
-      dummy.updateMatrix();
-
-      this.oakMesh.setMatrixAt(oakIdx, dummy.matrix);
-
-      if (oakIdx % 2 === 0) {
-        this.props.addTreeObstacle(x, z, 1.1 * scale);
-      }
-      oakIdx++;
-    }
-
-    // Populate Bushes along paths and riverbanks
-    let bushIdx = 0;
-    while (bushIdx < bushCount) {
-      const angle = Math.random() * Math.PI * 2;
-      const r = 12 + Math.random() * (this.mapRadius - 20);
-      const x = Math.cos(angle) * r;
-      const z = Math.sin(angle) * r;
-
-      if (this.isPointInRiver(x, z, 2)) continue;
-
-      const scale = 0.6 + Math.random() * 0.7;
-      dummy.position.set(x, 0.5 * scale, z);
-      dummy.scale.set(scale * 1.3, scale * 0.8, scale * 1.1);
-      dummy.rotation.y = Math.random() * Math.PI * 2;
-      dummy.updateMatrix();
-
-      this.bushMesh.setMatrixAt(bushIdx, dummy.matrix);
-      bushIdx++;
-    }
-
-    this.pineMesh.instanceMatrix.needsUpdate = true;
-    this.pineTrunkMesh.instanceMatrix.needsUpdate = true;
-    this.oakMesh.instanceMatrix.needsUpdate = true;
-    this.bushMesh.instanceMatrix.needsUpdate = true;
-
-    this.scene.add(this.pineMesh);
-    this.scene.add(this.pineTrunkMesh);
-    this.scene.add(this.oakMesh);
-    this.scene.add(this.bushMesh);
-  }
-
-  // --- 7. Instanced Granite Rock Boulders (Tactical Cover) ---
-  buildInstancedBoulders() {
-    const boulderGeo = new THREE.DodecahedronGeometry(2.0, 1);
-    const boulderMat = new THREE.MeshStandardMaterial({
-      color: 0x566068, // Weathered granite stone
-      roughness: 0.92,
-      metalness: 0.1,
-      flatShading: true
-    });
-
-    const boulderCount = 140;
-    this.boulderMesh = new THREE.InstancedMesh(boulderGeo, boulderMat, boulderCount);
-    this.boulderMesh.castShadow = true;
-    this.boulderMesh.receiveShadow = true;
-
-    const dummy = new THREE.Object3D();
-    let bIdx = 0;
-
-    while (bIdx < boulderCount) {
-      const angle = Math.random() * Math.PI * 2;
-      const r = 20 + Math.random() * (this.mapRadius - 30);
-      const x = Math.cos(angle) * r;
-      const z = Math.sin(angle) * r;
-
-      if (this.isPointInRiver(x, z, 4) || this.isPointOnRoad(x, z, 6)) continue;
-
-      const scale = 0.7 + Math.random() * 1.1;
-      dummy.position.set(x, 1.2 * scale - 0.2, z);
-      dummy.scale.set(scale * (1.0 + Math.random() * 0.5), scale * 0.8, scale * (1.0 + Math.random() * 0.4));
-      dummy.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
-      dummy.updateMatrix();
-
-      this.boulderMesh.setMatrixAt(bIdx, dummy.matrix);
-
-      this.props.addRockBoulder(x, z, 1.8 * scale);
-      bIdx++;
-    }
-
-    this.boulderMesh.instanceMatrix.needsUpdate = true;
-    this.scene.add(this.boulderMesh);
-  }
-
-  // --- 8. Tactical Outposts, Watchtowers & Bunkers ---
-  buildTacticalOutposts() {
-    const outpostPositions = [
-      { x: -140, z: -35, name: 'WEST HILL OBSERVATION POST' },
-      { x: 130, z: -40, name: 'EAST RIDGE COMMAND' },
-      { x: -50, z: 95, name: 'SOUTH FOREST BUNKER' },
-      { x: 60, z: -115, name: 'NORTH DEFENSE OUTPOST' }
-    ];
-
-    for (let op of outpostPositions) {
-      this.buildWatchtower(op.x, op.z);
-      this.buildSandbagNest(op.x + 8, op.z + 4);
-    }
-  }
-
-  buildWatchtower(x, z) {
-    const towerGroup = new THREE.Group();
-    towerGroup.position.set(x, 0, z);
-
-    const woodMat = new THREE.MeshStandardMaterial({
-      color: 0x4d3824,
-      roughness: 0.9
-    });
-
-    // 4 Heavy timber leg stilts
-    for (let lx of [-2.5, 2.5]) {
-      for (let lz of [-2.5, 2.5]) {
-        const legGeo = new THREE.CylinderGeometry(0.25, 0.35, 11, 6);
-        const leg = new THREE.Mesh(legGeo, woodMat);
-        leg.position.set(lx, 5.5, lz);
-        leg.rotation.z = lx > 0 ? 0.08 : -0.08;
-        leg.castShadow = true;
-        towerGroup.add(leg);
-      }
-    }
-
-    // Platform cabin
-    const deckGeo = new THREE.BoxGeometry(6.2, 0.4, 6.2);
-    const deck = new THREE.Mesh(deckGeo, woodMat);
-    deck.position.y = 10.8;
-    deck.castShadow = true;
-    towerGroup.add(deck);
-
-    // Cabin roof
-    const roofGeo = new THREE.ConeGeometry(5.2, 2.4, 4);
-    roofGeo.rotateY(Math.PI / 4);
-    const roof = new THREE.Mesh(roofGeo, woodMat);
-    roof.position.y = 14.2;
-    roof.castShadow = true;
-    towerGroup.add(roof);
-
-    // Glowing military spotlight
-    const spotGeo = new THREE.CylinderGeometry(0.5, 0.7, 0.8, 8);
-    spotGeo.rotateX(Math.PI / 2);
-    const spotMat = new THREE.MeshBasicMaterial({ color: 0x38dbff });
-    const spot = new THREE.Mesh(spotGeo, spotMat);
-    spot.position.set(0, 11.4, 2.6);
-    towerGroup.add(spot);
-
-    this.scene.add(towerGroup);
-    this.props.addHeavyCover('metal-box', x, z, 0);
-  }
-
-  buildSandbagNest(x, z) {
-    const sandbagMat = new THREE.MeshStandardMaterial({
-      color: 0x8a7b64,
-      roughness: 0.95
-    });
-
-    const nestGroup = new THREE.Group();
-    nestGroup.position.set(x, 0, z);
-
-    for (let a = 0; a < 5; a++) {
-      const angle = (a / 4) * Math.PI - Math.PI / 2;
-      const bx = Math.cos(angle) * 3.5;
-      const bz = Math.sin(angle) * 3.5;
-      const bagGeo = new THREE.BoxGeometry(1.4, 0.7, 0.8);
-      const bag = new THREE.Mesh(bagGeo, sandbagMat);
-      bag.position.set(bx, 0.35, bz);
-      bag.rotation.y = -angle;
-      bag.castShadow = true;
-      nestGroup.add(bag);
-    }
-
-    this.scene.add(nestGroup);
-  }
-
-  // --- 9. Tactical Barrels & Dynamic Battlefield Props ---
-  populateStrategicProps() {
-    const barrelClusters = [
-      { x: -95, z: -52 },
-      { x: -93, z: -50 },
-      { x: -115, z: -68 },
-      { x: -22, z: -10 },
-      { x: -20, z: -8 },
-      { x: 8, z: 8 },
-      { x: 10, z: 10 },
-      { x: 74, z: 58 },
-      { x: 96, z: 72 },
-      { x: -132, z: -30 },
-      { x: 138, z: -35 },
-      { x: -42, z: 102 },
-      { x: 68, z: -110 },
-      { x: -50, z: -80 },
-      { x: 50, z: 70 },
-      { x: -70, z: 40 },
-      { x: 70, z: -40 }
-    ];
-
-    for (let bp of barrelClusters) {
-      this.props.addExplosiveBarrel(bp.x, bp.z);
-    }
-
-    const bridgeFences = [
-      { x: -115, z: -76, rot: -0.62 },
-      { x: -95, z: -44, rot: -0.62 },
-      { x: -24, z: -18, rot: -0.51 },
-      { x: 0, z: 14, rot: -0.51 },
-      { x: 74, z: 49, rot: -0.69 },
-      { x: 96, z: 81, rot: -0.69 }
-    ];
-
-    for (let bf of bridgeFences) {
-      this.props.addConcreteFence(bf.x, bf.z, bf.rot);
-    }
-  }
-
-  // --- Spatial Query Helpers ---
-  isPointInRiver(x, z, extraMargin = 0) {
-    const halfW = this.riverWidth / 2 + extraMargin;
+  /**
+   * Fast distance to river centerline
+   */
+  getDistToRiver(x, z) {
     let minDist = Infinity;
-    const samples = 35;
-    for (let i = 0; i <= samples; i++) {
-      const pt = this.riverCurve.getPoint(i / samples);
-      const d = Math.hypot(x - pt.x, z - pt.y);
+    for (let i = 0; i < this.riverSamples.length; i++) {
+      const s = this.riverSamples[i];
+      const d = Math.hypot(x - s.x, z - s.z);
       if (d < minDist) minDist = d;
     }
-    return minDist < halfW;
+    return minDist;
   }
 
-  isPointOnBridge(x, z) {
+  /**
+   * Base terrain height (without bridges) - includes real carved riverbed & rolling hills
+   */
+  getTerrainBaseHeight(x, z) {
+    // 1. Riverbed depression
+    const rDist = this.getDistToRiver(x, z);
+    const halfW = this.riverWidth * 0.5;
+    let riverDip = 0;
+    if (rDist < halfW + 5) {
+      const t = Math.max(0, Math.min(1, (rDist - (halfW - 4)) / 9));
+      // Smoothstep from -2.1m riverbed up to 0m bank
+      const smooth = t * t * (3 - 2 * t);
+      riverDip = -2.1 * (1 - smooth);
+    }
+
+    // 2. Gentle natural hills outside roads & downtown
+    let hill = 0;
+    const distFromCenter = Math.hypot(x, z);
+    if (distFromCenter > 225) {
+      hill += (distFromCenter - 225) * 0.25;
+    } else if (!this.isPointOnRoad(x, z, 9) && x > -80) {
+      hill += Math.sin(x * 0.032) * Math.cos(z * 0.032) * 0.85;
+      if (rDist < halfW + 9) hill *= 0.1; // Keep banks level with water
+    }
+
+    return riverDip + hill;
+  }
+
+  /**
+   * True Physics Surface Query used by PlayerTank, Enemies, Transformers & Bullets
+   */
+  getSurfaceInfo(x, z) {
+    // 1. Check Bridges & Sloped Approach Ramps first
     for (let b of this.bridges) {
       const dx = x - b.pos.x;
       const dz = z - b.pos.z;
@@ -883,20 +179,486 @@ export class Arena {
       const localX = dx * cos - dz * sin;
       const localZ = dx * sin + dz * cos;
 
-      if (Math.abs(localX) <= b.width / 2 + 0.5 && Math.abs(localZ) <= b.length / 2 + 3.5) {
-        return true;
+      const halfWidth = b.width * 0.5 + 0.3;
+      const halfTotalLen = b.length * 0.5 + 2.0;
+      const halfDeckLen = b.deckLength * 0.5;
+
+      if (Math.abs(localX) <= halfWidth && Math.abs(localZ) <= halfTotalLen) {
+        let deckHeight = b.pos.y;
+        if (Math.abs(localZ) > halfDeckLen) {
+          const rampLen = halfTotalLen - halfDeckLen;
+          const t = 1 - Math.max(0, Math.min(1, (Math.abs(localZ) - halfDeckLen) / rampLen));
+          deckHeight = b.pos.y * t;
+        }
+        return {
+          height: deckHeight,
+          waterDepth: 0,
+          onBridge: true,
+          onRoad: true,
+          surfaceType: 'bridge'
+        };
       }
     }
-    return false;
+
+    // 2. Terrain & Water Depth
+    const height = this.getTerrainBaseHeight(x, z);
+    const waterLevel = -0.15;
+    const waterDepth = height < waterLevel ? waterLevel - height : 0;
+    const onRoad = waterDepth <= 0 && this.isPointOnRoad(x, z, 6.5);
+
+    return {
+      height,
+      waterDepth,
+      onBridge: false,
+      onRoad,
+      surfaceType: waterDepth > 0.15 ? 'water' : (onRoad ? 'asphalt' : 'terrain')
+    };
   }
 
-  isPointOnRoad(x, z, tolerance = 5) {
+  // --- 1. Sculpted 3D Terrain Mesh (Carved Riverbed + Sandy Banks + Grass) ---
+  buildSculptedTerrain() {
+    const grassTex = TextureFactory.createGrassTerrainTexture();
+    const segs = 128;
+    const geo = new THREE.PlaneGeometry(this.groundSize, this.groundSize, segs, segs);
+    geo.rotateX(-Math.PI / 2);
+
+    const pos = geo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vz = pos.getZ(i);
+      const h = this.getTerrainBaseHeight(vx, vz);
+      pos.setY(i, h);
+
+      // Vertex color blending: sandy beach near water, urban concrete in Vice Downtown, lush grass elsewhere
+      const rDist = this.getDistToRiver(vx, vz);
+      if (rDist < this.riverWidth * 0.5 + 5) {
+        // Sandy shoreline / dark riverbed
+        const sandFactor = h < -0.5 ? 0.45 : 0.85;
+        colors[i * 3] = 0.82 * sandFactor;
+        colors[i * 3 + 1] = 0.72 * sandFactor;
+        colors[i * 3 + 2] = 0.52 * sandFactor;
+      } else if (vx < -95 && Math.abs(vz) < 160) {
+        // Urban Vice City ground tint
+        colors[i * 3] = 0.55;
+        colors[i * 3 + 1] = 0.57;
+        colors[i * 3 + 2] = 0.62;
+      } else {
+        colors[i * 3] = 0.95;
+        colors[i * 3 + 1] = 1.0;
+        colors[i * 3 + 2] = 0.92;
+      }
+    }
+
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+
+    const mat = new THREE.MeshStandardMaterial({
+      map: grassTex,
+      vertexColors: true,
+      roughness: 0.92,
+      metalness: 0.04
+    });
+
+    const ground = new THREE.Mesh(geo, mat);
+    ground.receiveShadow = true;
+    this.scene.add(ground);
+  }
+
+  // --- 2. Realistic Animated Coastal Water Surface ---
+  buildWaterSurface() {
+    const wCanvas = document.createElement('canvas');
+    wCanvas.width = 512;
+    wCanvas.height = 512;
+    const ctx = wCanvas.getContext('2d');
+
+    ctx.fillStyle = '#0e6d82';
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Caustic & wave shimmer bands
+    for (let i = 0; i < 650; i++) {
+      const x = Math.random() * 512;
+      const y = Math.random() * 512;
+      ctx.fillStyle = Math.random() < 0.5 ? 'rgba(90, 225, 245, 0.16)' : 'rgba(10, 65, 85, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 22 + Math.random() * 35, 3 + Math.random() * 5, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    this.waterTexture = new THREE.CanvasTexture(wCanvas);
+    this.waterTexture.wrapS = THREE.RepeatWrapping;
+    this.waterTexture.wrapT = THREE.RepeatWrapping;
+    this.waterTexture.repeat.set(6, 22);
+
+    const ribbonGeo = new THREE.PlaneGeometry(this.riverWidth + 8, 620, 12, 70);
+    ribbonGeo.rotateX(-Math.PI / 2);
+    const pos = ribbonGeo.attributes.position;
+
+    for (let i = 0; i < pos.count; i++) {
+      const lx = pos.getX(i);
+      const lz = pos.getZ(i);
+      const t = Math.max(0, Math.min(1, (lz + 310) / 620));
+      const pt = this.riverCurve.getPoint(t);
+      const tan = this.riverCurve.getTangent(t);
+      const nx = -tan.y;
+      const nz = tan.x;
+      pos.setXYZ(i, pt.x + nx * lx, -0.15, pt.y + nz * lx);
+    }
+    ribbonGeo.computeVertexNormals();
+
+    const waterMat = new THREE.MeshStandardMaterial({
+      map: this.waterTexture,
+      color: 0x22b5cf,
+      roughness: 0.12,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.84
+    });
+
+    const waterMesh = new THREE.Mesh(ribbonGeo, waterMat);
+    waterMesh.receiveShadow = true;
+    this.scene.add(waterMesh);
+  }
+
+  // --- 3. Elevated Highway Bridges with Sloped Ramps ---
+  buildBridges() {
+    const asphaltTex = TextureFactory.createAsphaltTexture();
+    asphaltTex.repeat.set(1, 3);
+
+    const deckMat = new THREE.MeshStandardMaterial({
+      map: asphaltTex,
+      roughness: 0.72,
+      metalness: 0.12
+    });
+    const concreteMat = new THREE.MeshStandardMaterial({
+      color: 0x6f757d,
+      roughness: 0.85,
+      metalness: 0.1
+    });
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0x2a313a,
+      roughness: 0.45,
+      metalness: 0.75
+    });
+
+    for (let b of this.bridges) {
+      const group = new THREE.Group();
+      group.position.set(b.pos.x, 0, b.pos.z);
+      group.rotation.y = b.angle;
+
+      // Center elevated span
+      const deckGeo = new THREE.BoxGeometry(b.width, 0.5, b.deckLength);
+      const deck = new THREE.Mesh(deckGeo, deckMat);
+      deck.position.y = b.pos.y - 0.25;
+      deck.castShadow = true;
+      deck.receiveShadow = true;
+      group.add(deck);
+
+      // Sloped approach ramps on both ends
+      const rampLen = (b.length - b.deckLength) * 0.5 + 2.0;
+      const rampAngle = Math.atan2(b.pos.y, rampLen);
+      const hypLen = Math.hypot(b.pos.y, rampLen);
+
+      for (let side of [-1, 1]) {
+        const rampGeo = new THREE.BoxGeometry(b.width, 0.4, hypLen);
+        const ramp = new THREE.Mesh(rampGeo, deckMat);
+        ramp.position.set(0, b.pos.y * 0.5 - 0.2, side * (b.deckLength * 0.5 + rampLen * 0.5));
+        ramp.rotation.x = side * rampAngle;
+        ramp.receiveShadow = true;
+        ramp.castShadow = true;
+        group.add(ramp);
+      }
+
+      // Guardrails
+      for (let side of [-1, 1]) {
+        const railGeo = new THREE.BoxGeometry(0.45, 0.85, b.deckLength);
+        const rail = new THREE.Mesh(railGeo, concreteMat);
+        rail.position.set(side * (b.width * 0.5 - 0.25), b.pos.y + 0.4, 0);
+        rail.castShadow = true;
+        group.add(rail);
+
+        // Bridge pylons into riverbed
+        for (let pz of [-b.deckLength * 0.35, b.deckLength * 0.35]) {
+          const pylonGeo = new THREE.CylinderGeometry(0.65, 0.8, 4.5, 10);
+          const pylon = new THREE.Mesh(pylonGeo, steelMat);
+          pylon.position.set(side * (b.width * 0.42), b.pos.y - 2.3, pz);
+          group.add(pylon);
+        }
+      }
+
+      this.scene.add(group);
+    }
+  }
+
+  // --- 4. Paved GTA-Style Asphalt Road Network ---
+  buildAsphaltRoads() {
+    const asphaltTex = TextureFactory.createAsphaltTexture();
+    asphaltTex.repeat.set(1, 20);
+
+    const roadMat = new THREE.MeshStandardMaterial({
+      map: asphaltTex,
+      roughness: 0.78,
+      metalness: 0.08
+    });
+
+    for (let seg of this.roadSegments) {
+      const curve = new THREE.CatmullRomCurve3(seg.map((p) => new THREE.Vector3(p.x, 0.04, p.y)));
+      const samples = 55;
+      const roadW = 12.5;
+      const geo = new THREE.PlaneGeometry(roadW, 1, 2, samples);
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position;
+
+      for (let i = 0; i < pos.count; i++) {
+        const lx = pos.getX(i);
+        const lz = pos.getZ(i);
+        const t = Math.max(0, Math.min(1, lz + 0.5));
+        const pt = curve.getPoint(t);
+        const tan = curve.getTangent(t);
+        const nx = -tan.z;
+        const nz = tan.x;
+        const wx = pt.x + nx * lx;
+        const wz = pt.z + nz * lx;
+
+        // Avoid Z-fighting over river/bridges
+        const sInfo = this.getSurfaceInfo(wx, wz);
+        const wy = sInfo.onBridge ? -5 : Math.max(0.05, sInfo.height + 0.05);
+        pos.setXYZ(i, wx, wy, wz);
+      }
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, roadMat);
+      mesh.receiveShadow = true;
+      this.scene.add(mesh);
+    }
+  }
+
+  // --- 5. GTA 6 Vice City Downtown District (Skyscrapers, Neon & Streetlamps) ---
+  buildViceCityDistrict() {
+    const neonColors = ['#00e5ff', '#ff2e93', '#ffaa00', '#a855f7'];
+    const buildings = [
+      { x: -175, z: -45, w: 22, d: 22, h: 42 },
+      { x: -175, z: 30, w: 24, d: 20, h: 52 },
+      { x: -175, z: 85, w: 20, d: 24, h: 34 },
+      { x: -102, z: 38, w: 18, d: 18, h: 30 },
+      { x: -102, z: 95, w: 20, d: 22, h: 46 },
+      { x: -62, z: 58, w: 18, d: 18, h: 28 },
+      { x: -175, z: -105, w: 22, d: 20, h: 36 },
+      { x: -65, z: -98, w: 18, d: 18, h: 26 }
+    ];
+
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i];
+      const accent = neonColors[i % neonColors.length];
+      const facadeTex = TextureFactory.createBuildingFacadeTexture(accent);
+      facadeTex.repeat.set(1, Math.max(1, Math.round(b.h / 18)));
+
+      const mat = new THREE.MeshStandardMaterial({
+        map: facadeTex,
+        roughness: 0.45,
+        metalness: 0.35
+      });
+
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), mat);
+      mesh.position.set(b.x, b.h * 0.5, b.z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.scene.add(mesh);
+
+      // Glowing Rooftop Neon Strip
+      const roofTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(b.w + 0.4, 0.6, b.d + 0.4),
+        new THREE.MeshBasicMaterial({ color: accent })
+      );
+      roofTrim.position.set(b.x, b.h + 0.2, b.z);
+      this.scene.add(roofTrim);
+
+      // Register solid AABB collision so tanks NEVER hover or clip through buildings!
+      this.props.addBuildingBox(b.x, b.z, b.w, b.d, b.h, 'building');
+    }
+
+    // Highway Streetlamps along Vice Boulevard
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x333842, metalness: 0.8, roughness: 0.3 });
+    const lampGlow = new THREE.MeshBasicMaterial({ color: 0xffd27d });
+    for (let x = -200; x <= 180; x += 42) {
+      if (this.getDistToRiver(x, -12) < 22) continue;
+      for (let side of [-8.5, 8.5]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 6.5, 6), poleMat);
+        pole.position.set(x, 3.25, -4 + side);
+        pole.castShadow = true;
+        this.scene.add(pole);
+
+        const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.2, 0.4), lampGlow);
+        bulb.position.set(x, 6.5, -4 + side * 0.85);
+        this.scene.add(bulb);
+      }
+    }
+  }
+
+  // --- 6. Cybertronian Crash Sector & Transformer-Type Obstacles ---
+  buildCybertronianSector() {
+    const metalTex = TextureFactory.createBrushedMetalTexture('#202630');
+    const cyberMat = new THREE.MeshStandardMaterial({
+      map: metalTex,
+      roughness: 0.32,
+      metalness: 0.85
+    });
+    const energonBlue = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+    const energonPurple = new THREE.MeshBasicMaterial({ color: 0xb933ff });
+
+    const cyberLocations = [
+      { x: 62, z: -42, color: energonBlue },
+      { x: 115, z: -55, color: energonPurple },
+      { x: 145, z: 32, color: energonBlue },
+      { x: 55, z: 110, color: energonPurple },
+      { x: -35, z: -125, color: energonBlue },
+      { x: 160, z: -10, color: energonPurple }
+    ];
+
+    for (let loc of cyberLocations) {
+      const group = new THREE.Group();
+      const surf = this.getSurfaceInfo(loc.x, loc.z);
+      group.position.set(loc.x, surf.height, loc.z);
+
+      // Angled Cybertronian Armor Pylon
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.1, 1.4, 6), cyberMat);
+      base.position.y = 0.7;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      group.add(base);
+
+      const spire = new THREE.Mesh(new THREE.OctahedronGeometry(1.8, 0), loc.color);
+      spire.scale.set(0.85, 2.6, 0.85);
+      spire.position.y = 4.2;
+      group.add(spire);
+
+      // Flanking Transformer Shield Fins
+      for (let s of [-1, 1]) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.6, 4.2, 1.8), cyberMat);
+        fin.position.set(s * 2.1, 2.3, 0);
+        fin.rotation.z = s * 0.25;
+        fin.castShadow = true;
+        group.add(fin);
+      }
+
+      this.scene.add(group);
+      this.props.addCybertronObstacle(loc.x, loc.z, 3.0);
+    }
+  }
+
+  // --- 7. Instanced Palm Trees & Pine/Oak Forest ---
+  buildInstancedFoliage() {
+    const trunkGeo = new THREE.CylinderGeometry(0.28, 0.45, 5.0, 6);
+    trunkGeo.translate(0, 2.5, 0);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c422c, roughness: 0.9 });
+
+    const palmCanopyGeo = new THREE.ConeGeometry(3.2, 1.6, 6);
+    palmCanopyGeo.translate(0, 5.2, 0);
+    const palmMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.75 });
+
+    const treePositions = [];
+    for (let i = 0; i < 240; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const rad = 28 + Math.random() * 200;
+      const tx = Math.cos(angle) * rad;
+      const tz = Math.sin(angle) * rad;
+
+      const s = this.getSurfaceInfo(tx, tz);
+      if (s.waterDepth > 0 || s.onBridge || s.onRoad) continue;
+      // Avoid downtown buildings
+      if (tx < -55 && tx > -195 && Math.abs(tz) < 120) continue;
+
+      treePositions.push({ x: tx, y: s.height, z: tz, scale: 0.85 + Math.random() * 0.65 });
+    }
+
+    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treePositions.length);
+    const canopies = new THREE.InstancedMesh(palmCanopyGeo, palmMat, treePositions.length);
+    trunks.castShadow = true;
+    canopies.castShadow = true;
+    canopies.receiveShadow = true;
+
+    const dummy = new THREE.Object3D();
+    treePositions.forEach((tp, idx) => {
+      dummy.position.set(tp.x, tp.y, tp.z);
+      dummy.rotation.y = Math.random() * Math.PI * 2;
+      dummy.scale.setScalar(tp.scale);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(idx, dummy.matrix);
+      canopies.setMatrixAt(idx, dummy.matrix);
+
+      this.props.addTreeObstacle(tp.x, tp.z, 0.9 * tp.scale);
+    });
+
+    this.scene.add(trunks);
+    this.scene.add(canopies);
+  }
+
+  // --- 8. Instanced Natural Granite Boulders ---
+  buildInstancedBoulders() {
+    const rockGeo = new THREE.DodecahedronGeometry(1.6, 0);
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x5c6166, roughness: 0.92, metalness: 0.08 });
+
+    const rocks = [];
+    for (let i = 0; i < 95; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const rad = 32 + Math.random() * 190;
+      const rx = Math.cos(angle) * rad;
+      const rz = Math.sin(angle) * rad;
+      const s = this.getSurfaceInfo(rx, rz);
+      if (s.waterDepth > 0.1 || s.onBridge || s.onRoad) continue;
+      rocks.push({ x: rx, y: s.height, z: rz, scale: 0.8 + Math.random() * 1.1 });
+    }
+
+    const mesh = new THREE.InstancedMesh(rockGeo, rockMat, rocks.length);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+
+    const dummy = new THREE.Object3D();
+    rocks.forEach((rk, i) => {
+      dummy.position.set(rk.x, rk.y + 0.55 * rk.scale, rk.z);
+      dummy.rotation.set(Math.random(), Math.random(), Math.random());
+      dummy.scale.set(rk.scale * 1.1, rk.scale * 0.75, rk.scale);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      this.props.addRockBoulder(rk.x, rk.z, 1.55 * rk.scale);
+    });
+    this.scene.add(mesh);
+  }
+
+  populateStrategicProps() {
+    const barrels = [
+      { x: -26, z: -10 }, { x: 10, z: 6 }, { x: -95, z: -52 },
+      { x: 74, z: 58 }, { x: -130, z: -20 }, { x: 95, z: -25 }
+    ];
+    for (let bp of barrels) {
+      const s = this.getSurfaceInfo(bp.x, bp.z);
+      this.props.addExplosiveBarrel(bp.x, bp.z, s.height);
+    }
+
+    const coverBoxes = [
+      { x: -55, z: -15 }, { x: 28, z: -14 }, { x: -118, z: 18 }
+    ];
+    for (let cb of coverBoxes) {
+      const s = this.getSurfaceInfo(cb.x, cb.z);
+      this.props.addHeavyCover('metal-box', cb.x, cb.z, 0.3, s.height);
+    }
+  }
+
+  // --- Spatial Helpers ---
+  isPointInRiver(x, z, extraMargin = 0) {
+    return this.getDistToRiver(x, z) < this.riverWidth * 0.5 + extraMargin;
+  }
+
+  isPointOnBridge(x, z) {
+    return this.getSurfaceInfo(x, z).onBridge;
+  }
+
+  isPointOnRoad(x, z, tolerance = 5.5) {
     for (let seg of this.roadSegments) {
       for (let i = 0; i < seg.length - 1; i++) {
         const p1 = seg[i];
         const p2 = seg[i + 1];
-        const dist = this.distToSegment(x, z, p1.x, p1.y, p2.x, p2.y);
-        if (dist < tolerance) return true;
+        if (this.distToSegment(x, z, p1.x, p1.y, p2.x, p2.y) < tolerance) return true;
       }
     }
     return false;
@@ -910,29 +672,28 @@ export class Arena {
     return Math.hypot(px - (x1 + t * (x2 - x1)), pz - (z1 + t * (z2 - z1)));
   }
 
-  // --- Real-Time Update (Water Wave Animation) ---
   update(dt) {
     this.waterTime += dt;
     if (this.waterTexture) {
-      this.waterTexture.offset.y = (this.waterTime * 0.12) % 1.0;
-      this.waterTexture.offset.x = Math.sin(this.waterTime * 0.6) * 0.03;
+      this.waterTexture.offset.y = (this.waterTime * 0.1) % 1.0;
+      this.waterTexture.offset.x = Math.sin(this.waterTime * 0.5) * 0.025;
     }
   }
 
-  // --- Minimap Topographic Radar Rendering ---
   drawMinimapTopology(ctx, cx, cy, scale) {
-    // 1. Natural meadow green terrain background
-    ctx.fillStyle = '#18331b';
+    ctx.fillStyle = '#15251a';
     ctx.beginPath();
     ctx.arc(cx, cy, cx - 2, 0, Math.PI * 2);
     ctx.fill();
 
-    // 2. Dirt Roadways
-    ctx.strokeStyle = '#5a4635';
-    ctx.lineWidth = 4.5;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    // Vice City Blocks
+    ctx.fillStyle = '#2d3544';
+    ctx.fillRect(cx - 190 * scale, cy - 120 * scale, 105 * scale, 220 * scale);
 
+    // Asphalt Roads
+    ctx.strokeStyle = '#555b66';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
     for (let seg of this.roadSegments) {
       ctx.beginPath();
       for (let i = 0; i < seg.length; i++) {
@@ -944,8 +705,8 @@ export class Arena {
       ctx.stroke();
     }
 
-    // 3. Winding River (Glowing Tactical Blue)
-    ctx.strokeStyle = '#1ba8c2';
+    // River
+    ctx.strokeStyle = '#149bb8';
     ctx.lineWidth = this.riverWidth * scale;
     ctx.beginPath();
     for (let i = 0; i <= 30; i++) {
@@ -957,25 +718,17 @@ export class Arena {
     }
     ctx.stroke();
 
-    // 4. Strategic Bridges (Brown / Gold rectangles across river)
+    // Bridges
     for (let b of this.bridges) {
       const bx = cx + b.pos.x * scale;
       const by = cy + b.pos.z * scale;
       ctx.save();
       ctx.translate(bx, by);
       ctx.rotate(b.angle);
-
-      // Bridge deck
       ctx.fillStyle = '#ffaa00';
-      const bw = b.width * scale * 1.2;
+      const bw = b.width * scale * 1.1;
       const bl = b.length * scale;
       ctx.fillRect(-bw / 2, -bl / 2, bw, bl);
-
-      // Rails
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-bw / 2, -bl / 2, 1.5, bl);
-      ctx.fillRect(bw / 2 - 1.5, -bl / 2, 1.5, bl);
-
       ctx.restore();
     }
   }

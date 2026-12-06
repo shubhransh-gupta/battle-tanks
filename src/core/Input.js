@@ -20,6 +20,10 @@ export class Input {
     // Aim position in 3D world space (on ground plane Y = 0)
     this.aimPoint = new THREE.Vector3(0, 0, 0);
     this.mouseScreen = new THREE.Vector2(0, 0);
+    this.mouseDeltaX = 0;
+    this.mouseDeltaY = 0;
+    this.lastClientX = null;
+    this.lastClientY = null;
     this.hasAimPoint = false;
 
     // Touch Virtual Joystick states
@@ -51,8 +55,13 @@ export class Input {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) || e.key === ' ') {
         e.preventDefault();
       }
-      if (e.code === 'KeyR' || e.code === 'KeyM' || e.code === 'KeyC' || e.code === 'KeyF' || e.code === 'KeyT' || e.code === 'Escape' ||
-          e.key === 'r' || e.key === 'R' || e.key === 'm' || e.key === 'M' || e.key === 'c' || e.key === 'C' || e.key === 'f' || e.key === 'F' || e.key === 't' || e.key === 'T') {
+      if (e.code === 'KeyR' || e.code === 'KeyM' || e.code === 'KeyC' || e.code === 'KeyF' || e.code === 'KeyT' ||
+          e.code === 'KeyV' || e.code === 'KeyE' || e.code === 'KeyN' || e.code === 'KeyP' ||
+          e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4' || e.code === 'Digit5' ||
+          e.code === 'Escape' ||
+          e.key === 'r' || e.key === 'R' || e.key === 'm' || e.key === 'M' || e.key === 'c' || e.key === 'C' ||
+          e.key === 'f' || e.key === 'F' || e.key === 't' || e.key === 'T' || e.key === 'v' || e.key === 'V' ||
+          e.key === 'e' || e.key === 'E' || e.key === 'n' || e.key === 'N' || e.key === 'p' || e.key === 'P') {
         if (this.onKeyAction) this.onKeyAction(e.code || e.key);
       }
     });
@@ -86,6 +95,12 @@ export class Input {
 
     // Mouse movement
     window.addEventListener('mousemove', (e) => {
+      if (this.lastClientX !== null) {
+        this.mouseDeltaX += e.clientX - this.lastClientX;
+        this.mouseDeltaY += e.clientY - this.lastClientY;
+      }
+      this.lastClientX = e.clientX;
+      this.lastClientY = e.clientY;
       this.mouseScreen.x = (e.clientX / window.innerWidth) * 2 - 1;
       this.mouseScreen.y = -(e.clientY / window.innerHeight) * 2 + 1;
       this.updateMouseAim();

@@ -1,5 +1,10 @@
 /**
- * Engine.js - High-performance WebGL Render Engine & Dynamic Follow Camera
+ * Engine.js - Realistic Golden-Hour Vice City WebGL Engine & 4-Mode Camera System
+ * Modes:
+ * - 'isometric' : Tactical overhead view
+ * - 'action'    : GTA-style behind-the-vehicle dynamic chase camera
+ * - 'interior'  : Playable First-Person Inside-the-Tank Cockpit (Driver/Gunner optics)
+ * - 'inspect'   : 360° Free-Look Interior Detail Explorer inside the tank hull
  */
 import * as THREE from 'three';
 
@@ -9,24 +14,27 @@ export class Engine {
     this.width = window.innerWidth;
     this.height = window.innerHeight;
 
-    // 1. Scene - Natural Valley Atmosphere & Sky
+    // 1. Scene - Realistic Golden-Hour Coastal Sunset Atmosphere (GTA 6 Vice vibe)
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x243946);
-    this.scene.fog = new THREE.FogExp2(0x243946, 0.0032);
+    this.scene.background = new THREE.Color(0x2d243b);
+    this.scene.fog = new THREE.FogExp2(0x3a2d46, 0.0022);
 
-    // 2. Camera - Extended View Distance for Expansive Map
-    this.camera = new THREE.PerspectiveCamera(46, this.width / this.height, 0.1, 700);
+    // 2. Camera
+    this.camera = new THREE.PerspectiveCamera(54, this.width / this.height, 0.08, 900);
     this.camera.position.set(0, 22, 22);
     this.cameraTarget = new THREE.Vector3(0, 22, 22);
     this.cameraLookTarget = new THREE.Vector3(0, 0.5, 0);
     this.camera.lookAt(this.cameraLookTarget);
 
-    // Camera modes: 'isometric' or 'action'
-    this.cameraMode = 'isometric';
+    // Camera modes: 'action' (GTA default), 'isometric', 'interior', 'inspect'
+    this.cameraMode = 'action';
+    this.inspectYaw = 0;
+    this.inspectPitch = -0.08;
+    this.inspectStationIndex = 0;
 
     // Camera shake
     this.shakeIntensity = 0;
-    this.shakeDecay = 4.0;
+    this.shakeDecay = 4.2;
 
     // 3. Renderer
     this.renderer = new THREE.WebGLRenderer({
@@ -41,10 +49,11 @@ export class Engine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.1;
+    this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    // 4. Lights
+    // 4. Sky Dome & Lighting
+    this.setupSkyDome();
     this.setupLighting();
 
     // 5. Performance tracking
@@ -52,32 +61,64 @@ export class Engine {
     this.frameCount = 0;
     this.lastFpsUpdate = performance.now();
 
-    // Resize listener
     window.addEventListener('resize', () => this.onResize());
   }
 
+  setupSkyDome() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+
+    // Golden-hour Vice sunset gradient
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0.0, '#12172d');  // Deep zenith
+    grad.addColorStop(0.35, '#3b2b54'); // Twilight violet
+    grad.addColorStop(0.55, '#b84c65'); // Vice pink-coral
+    grad.addColorStop(0.72, '#ff914d'); // Warm golden sunset
+    grad.addColorStop(0.85, '#ffd485'); // Horizon glow
+    grad.addColorStop(1.0, '#2a3340');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Subtle sunset clouds
+    for (let i = 0; i < 40; i++) {
+      const cx = Math.random() * 512;
+      const cy = 220 + Math.random() * 140;
+      ctx.fillStyle = 'rgba(255, 190, 150, 0.14)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 45 + Math.random() * 60, 8 + Math.random() * 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const skyTex = new THREE.CanvasTexture(canvas);
+    skyTex.colorSpace = THREE.SRGBColorSpace;
+    const skyGeo = new THREE.SphereGeometry(520, 32, 20);
+    const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false });
+    this.skyDome = new THREE.Mesh(skyGeo, skyMat);
+    this.scene.add(this.skyDome);
+  }
+
   setupLighting() {
-    // Ambient / Hemisphere fill - Sky blue & lush grass bounce
-    const hemiLight = new THREE.HemisphereLight(0x9bd2ff, 0x2d4825, 1.25);
+    const hemiLight = new THREE.HemisphereLight(0xffb88c, 0x26343d, 1.15);
     this.scene.add(hemiLight);
 
-    const ambLight = new THREE.AmbientLight(0x283b2e, 0.55);
+    const ambLight = new THREE.AmbientLight(0x3a2e42, 0.45);
     this.scene.add(ambLight);
 
-    // Main Sun Directional Light with crisp shadows
-    this.sunLight = new THREE.DirectionalLight(0xfff6e6, 2.6);
-    this.sunLight.position.set(45, 75, 35);
+    // Golden-hour Sun Directional Light
+    this.sunLight = new THREE.DirectionalLight(0xffd29e, 3.0);
+    this.sunLight.position.set(70, 55, -80);
     this.sunLight.castShadow = true;
 
-    // Optimized shadow camera frustum covering wide operational area
     this.sunLight.shadow.mapSize.width = 2048;
     this.sunLight.shadow.mapSize.height = 2048;
     this.sunLight.shadow.camera.near = 10;
-    this.sunLight.shadow.camera.far = 230;
+    this.sunLight.shadow.camera.far = 260;
     this.sunLight.shadow.bias = -0.0004;
-    this.sunLight.shadow.normalBias = 0.02;
+    this.sunLight.shadow.normalBias = 0.025;
 
-    const d = 70;
+    const d = 85;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -97,7 +138,14 @@ export class Engine {
   }
 
   toggleCameraMode() {
-    this.cameraMode = this.cameraMode === 'isometric' ? 'action' : 'isometric';
+    const order = ['action', 'isometric', 'interior', 'inspect'];
+    const idx = (order.indexOf(this.cameraMode) + 1) % order.length;
+    this.cameraMode = order[idx];
+    return this.cameraMode;
+  }
+
+  setCameraMode(mode) {
+    this.cameraMode = mode;
     return this.cameraMode;
   }
 
@@ -105,59 +153,93 @@ export class Engine {
     this.shakeIntensity = Math.min(1.8, this.shakeIntensity + amount);
   }
 
-  update(dt, playerPos, playerAimPoint, playerYaw = 0) {
+  update(dt, playerPos, playerAimPoint, playerYaw = 0, playerTank = null) {
     if (!playerPos) return;
 
-    // Update Sun shadow camera target to stay centered on player
-    this.sunLight.position.set(playerPos.x + 35, 60, playerPos.z + 30);
+    // Keep SkyDome & Sun centered on player for crisp shadows across the 600x600 open world
+    this.skyDome.position.set(playerPos.x, 0, playerPos.z);
+    this.sunLight.position.set(playerPos.x + 55, 52, playerPos.z - 65);
     this.sunLight.target.position.set(playerPos.x, playerPos.y, playerPos.z);
     this.sunLight.target.updateMatrixWorld();
 
-    // Compute desired camera position
     let desiredCamPos = new THREE.Vector3();
     let desiredLookPos = new THREE.Vector3();
+    let instantSnap = false;
 
-    if (this.cameraMode === 'isometric') {
-      // Elevated tactical isometric angle with lookahead
-      const lookAhead = new THREE.Vector3();
-      if (playerAimPoint) {
-        lookAhead.subVectors(playerAimPoint, playerPos).multiplyScalar(0.22);
-        lookAhead.clampLength(0, 8);
+    if (this.cameraMode === 'interior' && playerTank) {
+      // Playable First-Person Cockpit View INSIDE the tank!
+      instantSnap = true;
+      const worldOffset = playerTank.getCockpitCameraPos();
+      const worldLook = playerTank.getCockpitLookTarget();
+      desiredCamPos.copy(worldOffset);
+      desiredLookPos.copy(worldLook);
+      this.camera.fov = 72;
+      this.camera.updateProjectionMatrix();
+    } else if (this.cameraMode === 'inspect' && playerTank) {
+      // 360° Free-Look Interior Detail Explorer
+      instantSnap = true;
+      const station = playerTank.getInspectStation(this.inspectStationIndex);
+      desiredCamPos.copy(station.camPos);
+      const lookDist = 2.0;
+      desiredLookPos.set(
+        station.camPos.x + Math.cos(this.inspectYaw) * Math.cos(this.inspectPitch) * lookDist,
+        station.camPos.y + Math.sin(this.inspectPitch) * lookDist,
+        station.camPos.z + Math.sin(this.inspectYaw) * Math.cos(this.inspectPitch) * lookDist
+      );
+      this.camera.fov = 75;
+      this.camera.updateProjectionMatrix();
+    } else {
+      if (this.camera.fov !== 52) {
+        this.camera.fov = 52;
+        this.camera.updateProjectionMatrix();
       }
 
-      desiredLookPos.set(playerPos.x + lookAhead.x, playerPos.y + 0.5, playerPos.z + lookAhead.z);
-      desiredCamPos.set(
-        playerPos.x + lookAhead.x,
-        playerPos.y + 24,
-        playerPos.z + lookAhead.z + 24
-      );
-    } else {
-      // Action Chase view: Close behind tank heading
-      const behindDist = 12;
-      const heightOffset = 6.5;
-      const fwdX = Math.cos(playerYaw);
-      const fwdZ = Math.sin(playerYaw);
+      if (this.cameraMode === 'isometric') {
+        const lookAhead = new THREE.Vector3();
+        if (playerAimPoint) {
+          lookAhead.subVectors(playerAimPoint, playerPos).multiplyScalar(0.22);
+          lookAhead.clampLength(0, 8);
+        }
+        desiredLookPos.set(playerPos.x + lookAhead.x, playerPos.y + 0.5, playerPos.z + lookAhead.z);
+        desiredCamPos.set(
+          playerPos.x + lookAhead.x,
+          playerPos.y + 26,
+          playerPos.z + lookAhead.z + 25
+        );
+      } else {
+        // GTA-style Action Chase Camera
+        const isMech = playerTank && playerTank.mode === 'mech';
+        const behindDist = isMech ? 14.5 : 11.5;
+        const heightOffset = isMech ? 7.2 : 4.8;
+        const fwdX = Math.cos(playerYaw);
+        const fwdZ = -Math.sin(playerYaw);
 
-      desiredCamPos.set(
-        playerPos.x - fwdX * behindDist,
-        playerPos.y + heightOffset,
-        playerPos.z - fwdZ * behindDist
-      );
-      desiredLookPos.set(playerPos.x + fwdX * 8, playerPos.y + 1.2, playerPos.z + fwdZ * 8);
+        desiredCamPos.set(
+          playerPos.x - fwdX * behindDist,
+          Math.max(playerPos.y + heightOffset, 2.5),
+          playerPos.z - fwdZ * behindDist
+        );
+        desiredLookPos.set(playerPos.x + fwdX * 10, playerPos.y + (isMech ? 2.4 : 1.4), playerPos.z + fwdZ * 10);
+      }
     }
 
-    // Smooth camera damping
-    const lerpRate = Math.min(1.0, dt * 7.5);
-    this.cameraTarget.lerp(desiredCamPos, lerpRate);
-    this.cameraLookTarget.lerp(desiredLookPos, lerpRate);
+    if (instantSnap) {
+      this.cameraTarget.copy(desiredCamPos);
+      this.cameraLookTarget.copy(desiredLookPos);
+    } else {
+      const lerpRate = Math.min(1.0, dt * 8.0);
+      this.cameraTarget.lerp(desiredCamPos, lerpRate);
+      this.cameraLookTarget.lerp(desiredLookPos, lerpRate);
+    }
 
     // Apply camera shake
     let shakeOffset = new THREE.Vector3();
     if (this.shakeIntensity > 0.001) {
+      const scale = (this.cameraMode === 'interior' || this.cameraMode === 'inspect') ? 0.15 : 1.0;
       shakeOffset.set(
-        (Math.random() * 2 - 1) * this.shakeIntensity,
-        (Math.random() * 2 - 1) * this.shakeIntensity * 0.5,
-        (Math.random() * 2 - 1) * this.shakeIntensity
+        (Math.random() * 2 - 1) * this.shakeIntensity * scale,
+        (Math.random() * 2 - 1) * this.shakeIntensity * 0.5 * scale,
+        (Math.random() * 2 - 1) * this.shakeIntensity * scale
       );
       this.shakeIntensity = Math.max(0, this.shakeIntensity - this.shakeDecay * dt);
     }
@@ -165,7 +247,7 @@ export class Engine {
     this.camera.position.addVectors(this.cameraTarget, shakeOffset);
     this.camera.lookAt(this.cameraLookTarget);
 
-    // Calculate FPS
+    // FPS tracking
     this.frameCount++;
     const now = performance.now();
     if (now - this.lastFpsUpdate >= 500) {

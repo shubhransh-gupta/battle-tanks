@@ -12,6 +12,8 @@ export class HUD {
     this.onToggleMusic = null;
     this.onNextMusic = null;
     this.onToggleCamera = null;
+    this.onToggleCockpit = null;
+    this.onNextInspectStation = null;
     this.onToggleFullscreen = null;
 
     this.setupDOM();
@@ -51,6 +53,7 @@ export class HUD {
 
           <div class="hud-center-status">
             <div class="hud-wave-badge" id="hud-wave-badge">WAVE 01 / 05</div>
+            <div class="hud-wanted-stars" id="hud-wanted-stars" title="GTA Heat / Wanted Level">★☆☆☆☆</div>
             <div class="hud-contacts" id="hud-contacts-count">CONTACTS: 0</div>
           </div>
 
@@ -117,6 +120,12 @@ export class HUD {
               <span class="transform-badge mode-tank" id="hud-mode-badge">TANK</span>
             </button>
 
+            <button class="hud-transform-btn" id="btn-cockpit" title="Enter Inside Tank Cockpit / Inspect Details [V]">
+              <span class="transform-icon">👁️</span>
+              <span class="transform-text">INSIDE [V]</span>
+              <span class="transform-badge mode-tank" id="hud-cam-badge">CHASE</span>
+            </button>
+
             <div class="hud-gauge-block">
               <div class="hud-gauge-label">
                 <span>DHOOM BOOST</span>
@@ -171,26 +180,41 @@ export class HUD {
           <div class="reticle-dot"></div>
         </div>
 
+        <!-- 7b. Inside-Tank Cockpit Optics & Detail Inspector Overlay -->
+        <div class="hud-cockpit-overlay" id="hud-cockpit-overlay" style="display: none;">
+          <div class="cockpit-slit-frame"></div>
+          <div class="cockpit-crosshair">+</div>
+          <div class="cockpit-telemetry-bar" id="cockpit-telemetry-bar">
+            DRIVER/GUNNER COCKPIT // [V] SWITCH VIEW · [E] INSPECT TANK DETAILS
+          </div>
+          <div class="cockpit-inspect-card" id="cockpit-inspect-card" style="display: none;">
+            <div class="inspect-badge">INTERIOR DETAIL INSPECTOR (DRAG MOUSE TO LOOK 360°)</div>
+            <div class="inspect-title" id="inspect-station-title">DRIVER STATION</div>
+            <div class="inspect-desc" id="inspect-station-desc">Details...</div>
+            <div class="inspect-keys">[E] NEXT COMPONENT · [1-5] JUMP STATION · [V] EXIT</div>
+          </div>
+        </div>
+
         <!-- 8. Start Screen Modal -->
         <div class="hud-modal" id="modal-start">
           <div class="hud-modal-card">
-            <div class="modal-badge">AGGRESSIVE PHONK WARFARE EDITION ⚡</div>
+            <div class="modal-badge">VICE COAST OPEN WORLD // TRANSFORMERS EDITION ⚡</div>
             <h1 class="modal-title">BATTLE TANKS</h1>
-            <p class="modal-subtitle">TACTICAL ARMOR COMBAT // AGGRESSIVE DRIFT PHONK</p>
+            <p class="modal-subtitle">GTA OPEN WORLD · PLAYABLE COCKPIT · OPTIMUS &amp; MEGATRON</p>
             <p class="modal-desc">
-              Hostile mechanized rogue forces have captured Sector 7. Deploy your heavy combat tank, crank up the aggressive phonk beats, blast through scout squadrons, and defeat the colossal Titan MK-IV Boss!
+              Roam Vice Boulevard, cross elevated bridges, or dive into deep coastal waters. Enter inside your tank to explore every minute mechanical detail, transform into a Mech Warrior, and battle Bumblebee, Optimus Prime, and Megatron!
             </p>
             <div class="modal-controls-grid">
-              <div class="control-key-item"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Drive & Steer</span></div>
+              <div class="control-key-item"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Drive &amp; Steer</span></div>
+              <div class="control-key-item"><kbd>V</kbd><span>Inside Tank / Inspect</span></div>
+              <div class="control-key-item"><kbd>E</kbd> / <kbd>1-5</kbd><span>Explore Tank Details</span></div>
               <div class="control-key-item"><kbd>T</kbd><span>Transform (Tank ⇄ Mech)</span></div>
-              <div class="control-key-item"><kbd>MOUSE</kbd><span>Aim Turret</span></div>
+              <div class="control-key-item"><kbd>MOUSE</kbd><span>Aim Turret / 360° Look</span></div>
               <div class="control-key-item"><kbd>CLICK</kbd> / <kbd>SPACE</kbd><span>Fire Cannon / Plasma</span></div>
-              <div class="control-key-item"><kbd>SHIFT</kbd><span>Nitro Drift / Jump Stomp</span></div>
+              <div class="control-key-item"><kbd>SHIFT</kbd><span>Nitro Boost / Jump</span></div>
               <div class="control-key-item"><kbd>R-CLICK</kbd><span>Mech Missile Salvo</span></div>
-              <div class="control-key-item"><kbd>N</kbd><span>Next Phonk Track</span></div>
-              <div class="control-key-item"><kbd>P</kbd><span>Toggle Music</span></div>
-              <div class="control-key-item"><kbd>C</kbd><span>Toggle Camera</span></div>
-              <div class="control-key-item"><kbd>R</kbd><span>Quick Repair</span></div>
+              <div class="control-key-item"><kbd>C</kbd><span>Chase / Iso Camera</span></div>
+              <div class="control-key-item"><kbd>N</kbd> / <kbd>P</kbd><span>Phonk Track / Pause</span></div>
             </div>
             <button class="hud-primary-btn" id="btn-start-game">START COMBAT 🚀</button>
           </div>
@@ -233,7 +257,14 @@ export class HUD {
     this.elements = {
       fpsPill: document.getElementById('hud-fps-pill'),
       waveBadge: document.getElementById('hud-wave-badge'),
+      wantedStars: document.getElementById('hud-wanted-stars'),
       contactsCount: document.getElementById('hud-contacts-count'),
+      cockpitOverlay: document.getElementById('hud-cockpit-overlay'),
+      cockpitTelemetry: document.getElementById('cockpit-telemetry-bar'),
+      inspectCard: document.getElementById('cockpit-inspect-card'),
+      inspectTitle: document.getElementById('inspect-station-title'),
+      inspectDesc: document.getElementById('inspect-station-desc'),
+      camBadge: document.getElementById('hud-cam-badge'),
       scoreVal: document.getElementById('hud-score-val'),
       killsVal: document.getElementById('hud-kills-val'),
       musicSelect: document.getElementById('hud-music-select'),
@@ -265,6 +296,7 @@ export class HUD {
       vicKills: document.getElementById('vic-kills'),
       btnSound: document.getElementById('btn-sound'),
       btnCamera: document.getElementById('btn-camera'),
+      btnCockpit: document.getElementById('btn-cockpit'),
       btnFullscreen: document.getElementById('btn-fullscreen')
     };
 
@@ -356,6 +388,12 @@ export class HUD {
       }
     });
 
+    if (this.elements.btnCockpit) {
+      this.elements.btnCockpit.addEventListener('click', () => {
+        if (this.onToggleCockpit) this.onToggleCockpit();
+      });
+    }
+
     this.elements.btnCamera.addEventListener('click', () => {
       if (this.onToggleCamera) this.onToggleCamera();
     });
@@ -408,7 +446,29 @@ export class HUD {
     this.minimapCtx = this.minimapCanvas.getContext('2d');
   }
 
-  updateMinimap(player, enemies, boss, collectibles, arena, goliaths = []) {
+  updateCameraMode(mode, inspectStation = null) {
+    if (this.elements.camBadge) {
+      const labels = { action: 'CHASE', isometric: 'ISO', interior: 'COCKPIT', inspect: 'INSPECT' };
+      this.elements.camBadge.textContent = labels[mode] || mode.toUpperCase();
+      this.elements.camBadge.className = `transform-badge ${(mode === 'interior' || mode === 'inspect') ? 'mode-mech' : 'mode-tank'}`;
+    }
+    if (this.elements.cockpitOverlay) {
+      const showCockpit = mode === 'interior' || mode === 'inspect';
+      this.elements.cockpitOverlay.style.display = showCockpit ? 'block' : 'none';
+      if (this.elements.inspectCard) {
+        this.elements.inspectCard.style.display = mode === 'inspect' ? 'block' : 'none';
+        if (mode === 'inspect' && inspectStation) {
+          this.elements.inspectTitle.textContent = inspectStation.name;
+          this.elements.inspectDesc.textContent = inspectStation.desc;
+        }
+      }
+      if (this.elements.cockpitTelemetry) {
+        this.elements.cockpitTelemetry.style.display = mode === 'interior' ? 'block' : 'none';
+      }
+    }
+  }
+
+  updateMinimap(player, enemies, boss, collectibles, arena, goliaths = [], transformers = []) {
     const ctx = this.minimapCtx;
     const w = this.minimapCanvas.width;
     const h = this.minimapCanvas.height;
@@ -476,6 +536,26 @@ export class HUD {
         ctx.beginPath();
         ctx.arc(rx, ry, 3.5, 0, Math.PI * 2);
         ctx.fill();
+      }
+    }
+
+    // 2c. Transformer Adversaries (Bumblebee, Optimus Prime, Megatron)
+    if (transformers) {
+      for (let tr of transformers) {
+        if (!tr.alive) continue;
+        const tx = cx + tr.position.x * scale;
+        const ty = cy + tr.position.z * scale;
+        ctx.fillStyle = tr.kind === 'bumblebee' ? '#facc15' : (tr.kind === 'optimus' ? '#38bdf8' : '#d946ef');
+        ctx.beginPath();
+        ctx.moveTo(tx, ty - 6);
+        ctx.lineTo(tx + 6, ty);
+        ctx.lineTo(tx, ty + 6);
+        ctx.lineTo(tx - 6, ty);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
       }
     }
 
@@ -557,8 +637,12 @@ export class HUD {
       });
     }
 
-    // Wave & score stats
+    // Wave, Wanted Stars & score stats
     this.elements.waveBadge.textContent = `WAVE ${String(waveInfo.wave).padStart(2, '0')} / 05`;
+    if (this.elements.wantedStars && typeof waveInfo.wantedLevel === 'number') {
+      const stars = Math.max(1, Math.min(5, waveInfo.wantedLevel));
+      this.elements.wantedStars.textContent = '★'.repeat(stars) + '☆'.repeat(5 - stars);
+    }
     this.elements.contactsCount.textContent = `CONTACTS: ${waveInfo.activeEnemies}`;
     this.elements.scoreVal.textContent = String(waveInfo.score).padStart(6, '0');
     this.elements.killsVal.textContent = String(waveInfo.kills).padStart(2, '0');
