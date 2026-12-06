@@ -25,6 +25,21 @@
 
 ## ✨ Features
 
+### 🌴 GTA 6-Inspired Vice Coast & Cybertron Open World (600x600)
+- **Sunny Coastal Daylight & PBR Surfaces**: Clear coastal blue sky with sunlit clouds, procedural asphalt highways, neon-trimmed Vice City skyscrapers, palm trees, and Cybertronian Energon monoliths.
+- **GTA 5-Star Wanted Level (`★☆☆☆☆` → `★★★★★`)**: Escalating Heat spawns tougher patrols and iconic transforming adversaries.
+- **True Terrain, Water & Bridge Physics**: Sculpted `-2.1m` riverbed where tanks physically sink with water drag & splashes, 3 elevated highway bridges with sloped approach ramps, and solid collision resolution against buildings, monoliths, trees, boulders, and vehicles.
+
+### 👁️ Playable Tank Cockpit & 360° Interior Detail Inspector
+- **Third-Person Default (`[C]`)**: Play in GTA-style Third-Person Chase view or Tactical Isometric view.
+- **Inside-the-Tank Cockpit (`[V]`)**: Drive and fire from inside the armored crew compartment with live-animating steering yoke, dual glowing MFD tactical screens, and a recoiling 120mm L/44 smoothbore breech.
+- **360° Interior Detail Explorer (`[E]` / `1–5`)**: Inspect the Driver Station, 120mm Smoothbore Breech, Autoloader Ammo Carousel, Fire Control MFDs, and 1500HP Gas Turbine Firewall.
+
+### 🤖 Iconic Transformer Enemies (Bumblebee, Optimus Prime & Megatron)
+- **Bumblebee**: Fast yellow/black muscle car that transforms into an agile plasma-stinger mech.
+- **Optimus Prime**: Crimson/blue heavy semi-rig with chrome exhausts that transforms into a heavy Ion Blaster commander.
+- **Megatron**: Gunmetal-silver & purple Cybertronian warlord boss unleashing a 3-way Dark Energon Fusion Cannon barrage.
+
 ### 🤖 Cybernetic Transformer System (Tank ⇄ Mech Warrior)
 - **Instant Dual-Form Transformation (`[T]`)**: Seamlessly morph between **High-Velocity Battle Tank** and **Bipedal Mech Warrior** with dynamic hydraulic sound effects, steam vents, and articulated skeletal animation.
 - **Tank Form**: High top-speed cruising, nitro drift boost (`[Shift]`), lower profile, and heavy 120mm AP armor-piercing cannon.
