@@ -129,19 +129,19 @@ export class PlayerTank {
 
   buildProceduralTransformer() {
     const mainMat = new THREE.MeshStandardMaterial({
-      color: 0x1f3428, // Military Hunter Olive
-      roughness: 0.45,
-      metalness: 0.55
+      color: 0x45634a, // Bright Realistic Military Olive
+      roughness: 0.42,
+      metalness: 0.45
     });
     const armorMat = new THREE.MeshStandardMaterial({
-      color: 0x2b4233,
-      roughness: 0.38,
-      metalness: 0.65
+      color: 0x5c7c61,
+      roughness: 0.36,
+      metalness: 0.55
     });
     const frameMat = new THREE.MeshStandardMaterial({
-      color: 0x181a1f, // Dark gunmetal titanium
-      roughness: 0.7,
-      metalness: 0.8
+      color: 0x353b45, // Gunmetal titanium
+      roughness: 0.55,
+      metalness: 0.72
     });
     const treadMat = new THREE.MeshStandardMaterial({
       color: 0x111317,
@@ -369,17 +369,17 @@ export class PlayerTank {
     this.interiorGroup = new THREE.Group();
     this.interiorGroup.visible = false;
 
-    const steelTex = TextureFactory.createBrushedMetalTexture('#282e36');
+    const steelTex = TextureFactory.createBrushedMetalTexture('#4e5866');
     const wallMat = new THREE.MeshStandardMaterial({
       map: steelTex,
-      roughness: 0.55,
-      metalness: 0.72,
+      roughness: 0.45,
+      metalness: 0.55,
       side: THREE.DoubleSide
     });
     const darkSteelMat = new THREE.MeshStandardMaterial({
-      color: 0x16191f,
-      roughness: 0.65,
-      metalness: 0.8
+      color: 0x323944,
+      roughness: 0.5,
+      metalness: 0.65
     });
     const brassMat = new THREE.MeshStandardMaterial({
       color: 0xd4a437,
@@ -411,18 +411,18 @@ export class PlayerTank {
       this.interiorGroup.add(pipe);
     }
 
-    // Front Armored Glacis Frame with Wide Panoramic Vision Slit (looking out into the 3D world!)
-    const lowerDash = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 2.05), darkSteelMat);
-    lowerDash.position.set(1.25, -0.30, 0);
+    // Front Armored Glacis Frame with Wide Clear Panoramic Windshield
+    const lowerDash = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.20, 2.05), darkSteelMat);
+    lowerDash.position.set(1.25, -0.38, 0);
     this.interiorGroup.add(lowerDash);
 
-    const upperVisor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 2.05), darkSteelMat);
-    upperVisor.position.set(1.25, 0.62, 0);
+    const upperVisor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.10, 2.05), darkSteelMat);
+    upperVisor.position.set(1.25, 0.70, 0);
     this.interiorGroup.add(upperVisor);
 
     // Armored Periscope Window Mullions (far sides so center view is crystal clear!)
-    for (let mz of [-0.88, 0.88]) {
-      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.8, 0.08), darkSteelMat);
+    for (let mz of [-0.94, 0.94]) {
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.98, 0.08), darkSteelMat);
       mullion.position.set(1.25, 0.16, mz);
       this.interiorGroup.add(mullion);
     }
@@ -508,10 +508,14 @@ export class PlayerTank {
     ext.position.set(-0.15, -0.26, 0.88);
     this.interiorGroup.add(ext);
 
-    // Warm Amber Interior Combat Lighting
-    this.interiorLight = new THREE.PointLight(0xffaa55, 4.2, 6.0);
-    this.interiorLight.position.set(0.2, 0.45, 0);
+    // Bright Realistic Interior Lighting (so every minute detail is clearly visible!)
+    this.interiorLight = new THREE.PointLight(0xfff2dd, 6.5, 8.0);
+    this.interiorLight.position.set(0.2, 0.5, 0);
     this.interiorGroup.add(this.interiorLight);
+
+    const dashGlow = new THREE.PointLight(0x00e5ff, 2.4, 4.0);
+    dashGlow.position.set(0.9, 0.15, 0);
+    this.interiorGroup.add(dashGlow);
 
     this.torsoGroup.add(this.interiorGroup);
   }
@@ -526,13 +530,13 @@ export class PlayerTank {
   }
 
   getCockpitCameraPos() {
-    // Driver/Gunner eye position inside the cockpit looking cleanly out the armored windshield
-    const localEye = new THREE.Vector3(0.46, this.torsoGroup.position.y + 0.28, 0.10);
+    // Driver/Gunner eye position inside the cockpit looking cleanly out the panoramic windshield
+    const localEye = new THREE.Vector3(0.50, this.torsoGroup.position.y + 0.34, 0.06);
     return localEye.applyMatrix4(this.group.matrixWorld);
   }
 
   getCockpitLookTarget() {
-    const localTarget = new THREE.Vector3(16.0, this.torsoGroup.position.y + 0.18, 0.05);
+    const localTarget = new THREE.Vector3(18.0, this.torsoGroup.position.y + 0.28, 0.04);
     return localTarget.applyMatrix4(this.group.matrixWorld);
   }
 

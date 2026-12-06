@@ -14,10 +14,10 @@ export class Engine {
     this.width = window.innerWidth;
     this.height = window.innerHeight;
 
-    // 1. Scene - Realistic Golden-Hour Coastal Sunset Atmosphere (GTA 6 Vice vibe)
+    // 1. Scene - Bright Realistic Sunny Coastal Daylight (GTA 6 Vice Beach)
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x2d243b);
-    this.scene.fog = new THREE.FogExp2(0x3a2d46, 0.0022);
+    this.scene.background = new THREE.Color(0x7ec8f2);
+    this.scene.fog = new THREE.FogExp2(0xa8ddf7, 0.0011);
 
     // 2. Camera
     this.camera = new THREE.PerspectiveCamera(54, this.width / this.height, 0.08, 900);
@@ -49,7 +49,7 @@ export class Engine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMappingExposure = 1.35;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     // 4. Sky Dome & Lighting
@@ -70,24 +70,23 @@ export class Engine {
     canvas.height = 512;
     const ctx = canvas.getContext('2d');
 
-    // Golden-hour Vice sunset gradient
+    // Realistic Sunny Coastal Sky Gradient
     const grad = ctx.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0.0, '#12172d');  // Deep zenith
-    grad.addColorStop(0.35, '#3b2b54'); // Twilight violet
-    grad.addColorStop(0.55, '#b84c65'); // Vice pink-coral
-    grad.addColorStop(0.72, '#ff914d'); // Warm golden sunset
-    grad.addColorStop(0.85, '#ffd485'); // Horizon glow
-    grad.addColorStop(1.0, '#2a3340');
+    grad.addColorStop(0.0, '#1e69bd');  // Clear blue zenith
+    grad.addColorStop(0.38, '#4ba3e3'); // Mid sky
+    grad.addColorStop(0.62, '#8fd3f4'); // Bright horizon blue
+    grad.addColorStop(0.78, '#d9f1fc'); // Sunlit coastal mist
+    grad.addColorStop(1.0, '#789bb0');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 512);
 
-    // Subtle sunset clouds
-    for (let i = 0; i < 40; i++) {
+    // Sunlit white cumulus clouds
+    for (let i = 0; i < 45; i++) {
       const cx = Math.random() * 512;
-      const cy = 220 + Math.random() * 140;
-      ctx.fillStyle = 'rgba(255, 190, 150, 0.14)';
+      const cy = 180 + Math.random() * 160;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
       ctx.beginPath();
-      ctx.ellipse(cx, cy, 45 + Math.random() * 60, 8 + Math.random() * 12, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, 42 + Math.random() * 55, 10 + Math.random() * 14, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -100,15 +99,15 @@ export class Engine {
   }
 
   setupLighting() {
-    const hemiLight = new THREE.HemisphereLight(0xffb88c, 0x26343d, 1.15);
+    const hemiLight = new THREE.HemisphereLight(0xdff4ff, 0x567d46, 1.85);
     this.scene.add(hemiLight);
 
-    const ambLight = new THREE.AmbientLight(0x3a2e42, 0.45);
+    const ambLight = new THREE.AmbientLight(0xffffff, 0.72);
     this.scene.add(ambLight);
 
-    // Golden-hour Sun Directional Light
-    this.sunLight = new THREE.DirectionalLight(0xffd29e, 3.0);
-    this.sunLight.position.set(70, 55, -80);
+    // Bright Natural Sun Directional Light
+    this.sunLight = new THREE.DirectionalLight(0xfff7e8, 3.6);
+    this.sunLight.position.set(70, 85, -60);
     this.sunLight.castShadow = true;
 
     this.sunLight.shadow.mapSize.width = 2048;

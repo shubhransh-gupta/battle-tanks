@@ -10,15 +10,15 @@ export class TextureFactory {
     canvas.height = 512;
     const ctx = canvas.getContext('2d');
 
-    ctx.fillStyle = '#25272b';
+    ctx.fillStyle = '#3a3e45';
     ctx.fillRect(0, 0, 512, 512);
 
     // Aggregate asphalt grain
     for (let i = 0; i < 14000; i++) {
       const x = Math.random() * 512;
       const y = Math.random() * 512;
-      const v = 25 + Math.floor(Math.random() * 32);
-      ctx.fillStyle = `rgb(${v},${v + 1},${v + 3})`;
+      const v = 45 + Math.floor(Math.random() * 38);
+      ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
       ctx.fillRect(x, y, 2, 2);
     }
 
@@ -53,14 +53,14 @@ export class TextureFactory {
     canvas.height = 512;
     const ctx = canvas.getContext('2d');
 
-    ctx.fillStyle = '#2e4d23';
+    ctx.fillStyle = '#477835';
     ctx.fillRect(0, 0, 512, 512);
 
     for (let i = 0; i < 6500; i++) {
       const x = Math.random() * 512;
       const y = Math.random() * 512;
       const r = Math.random() * 10 + 2;
-      const tones = ['#27441d', '#335726', '#3d662d', '#2d4c22', '#445c2a', '#233b1a'];
+      const tones = ['#3f6e2f', '#4e843b', '#5a9444', '#467835', '#628f3f', '#386129'];
       ctx.fillStyle = tones[Math.floor(Math.random() * tones.length)];
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
