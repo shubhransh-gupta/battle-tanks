@@ -137,9 +137,8 @@ export class Engine {
   }
 
   toggleCameraMode() {
-    const order = ['action', 'isometric', 'interior', 'inspect'];
-    const idx = (order.indexOf(this.cameraMode) + 1) % order.length;
-    this.cameraMode = order[idx];
+    // Keep [C] strictly between third-person Chase ('action') and third-person Tactical ('isometric')
+    this.cameraMode = this.cameraMode === 'action' ? 'isometric' : 'action';
     return this.cameraMode;
   }
 

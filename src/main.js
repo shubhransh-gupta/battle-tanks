@@ -231,8 +231,10 @@ class Game {
       this.boss.group.visible = false;
     }
 
-    // Spawn player on West Highway road facing East towards Central Bridge
+    // Spawn player on West Highway road facing East towards Central Bridge in Third-Person Chase view
     this.player.spawn(-40, -3.5, 0);
+    this.engine.setCameraMode('action');
+    this.syncCameraView('action');
 
     // Start Wave 1
     this.startWave(this.wave);
