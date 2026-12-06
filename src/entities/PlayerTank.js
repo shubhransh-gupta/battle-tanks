@@ -411,19 +411,19 @@ export class PlayerTank {
       this.interiorGroup.add(pipe);
     }
 
-    // Front Armored Glacis Frame with Open Vision Slit (looking out into the 3D world!)
-    const lowerDash = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.45, 2.05), darkSteelMat);
-    lowerDash.position.set(1.22, -0.22, 0);
+    // Front Armored Glacis Frame with Wide Panoramic Vision Slit (looking out into the 3D world!)
+    const lowerDash = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 2.05), darkSteelMat);
+    lowerDash.position.set(1.25, -0.30, 0);
     this.interiorGroup.add(lowerDash);
 
-    const upperVisor = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.22, 2.05), darkSteelMat);
-    upperVisor.position.set(1.22, 0.46, 0);
+    const upperVisor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 2.05), darkSteelMat);
+    upperVisor.position.set(1.25, 0.62, 0);
     this.interiorGroup.add(upperVisor);
 
-    // Armored Periscope Window Mullions
-    for (let mz of [-0.65, 0.65]) {
-      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.08), darkSteelMat);
-      mullion.position.set(1.22, 0.15, mz);
+    // Armored Periscope Window Mullions (far sides so center view is crystal clear!)
+    for (let mz of [-0.88, 0.88]) {
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.8, 0.08), darkSteelMat);
+      mullion.position.set(1.25, 0.16, mz);
       this.interiorGroup.add(mullion);
     }
 
@@ -509,8 +509,8 @@ export class PlayerTank {
     this.interiorGroup.add(ext);
 
     // Warm Amber Interior Combat Lighting
-    this.interiorLight = new THREE.PointLight(0xff8833, 2.2, 4.5);
-    this.interiorLight.position.set(0.1, 0.4, 0);
+    this.interiorLight = new THREE.PointLight(0xffaa55, 4.2, 6.0);
+    this.interiorLight.position.set(0.2, 0.45, 0);
     this.interiorGroup.add(this.interiorLight);
 
     this.torsoGroup.add(this.interiorGroup);
@@ -520,18 +520,19 @@ export class PlayerTank {
     if (this.interiorGroup) this.interiorGroup.visible = active;
     if (this.chestMesh) this.chestMesh.visible = !active;
     if (this.slopeMesh) this.slopeMesh.visible = !active;
+    if (this.reactorMesh) this.reactorMesh.visible = !active;
     if (this.turretBaseMesh) this.turretBaseMesh.visible = !active;
     if (this.shieldMesh && active) this.shieldMesh.visible = false;
   }
 
   getCockpitCameraPos() {
-    // Driver/Gunner eye position inside the cockpit looking through the armored front slit
-    const localEye = new THREE.Vector3(0.42, this.torsoGroup.position.y + 0.18, 0.12);
+    // Driver/Gunner eye position inside the cockpit looking cleanly out the armored windshield
+    const localEye = new THREE.Vector3(0.46, this.torsoGroup.position.y + 0.28, 0.10);
     return localEye.applyMatrix4(this.group.matrixWorld);
   }
 
   getCockpitLookTarget() {
-    const localTarget = new THREE.Vector3(14.0, this.torsoGroup.position.y + 0.08, 0.05);
+    const localTarget = new THREE.Vector3(16.0, this.torsoGroup.position.y + 0.18, 0.05);
     return localTarget.applyMatrix4(this.group.matrixWorld);
   }
 

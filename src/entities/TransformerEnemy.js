@@ -356,27 +356,19 @@ export class TransformerEnemy {
       // Megatron Fusion 3-way Dark Energon Barrage
       for (let ang of [-0.18, 0, 0.18]) {
         const d = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang);
-        this.bullets.fire({
-          origin,
-          dir: d,
-          speed: 38,
-          damage: this.cfg.damage,
-          isPlayer: false,
-          color: this.cfg.bulletColor,
-          radius: 0.45
-        });
+        this.bullets.fire(origin, d, false, this.cfg.damage, 38, true, false);
       }
       this.sound.play('boss-shoot', { position: this.position, volume: 0.85 });
     } else {
-      this.bullets.fire({
+      this.bullets.fire(
         origin,
         dir,
-        speed: this.kind === 'bumblebee' ? 42 : 36,
-        damage: this.cfg.damage,
-        isPlayer: false,
-        color: this.cfg.bulletColor,
-        radius: 0.35
-      });
+        false,
+        this.cfg.damage,
+        this.kind === 'bumblebee' ? 42 : 36,
+        false,
+        false
+      );
       this.sound.play('plasma-shoot', { position: this.position, volume: 0.7 });
     }
   }
